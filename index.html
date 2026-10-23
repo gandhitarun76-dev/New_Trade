@@ -3,13 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gold Spread Arbitrage Terminal</title>
+    <meta name="theme-color" content="#3B82F6">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Gold Trade">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/icon.svg">
+    <link rel="icon" type="image/svg+xml" href="/icon.svg">
     <!-- Premium Google Fonts: Inter & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=1.1">
-    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css?v=2.9">
 </head>
 <body>
     <div class="dashboard-container">
@@ -26,10 +32,8 @@
                         <span class="badge-label">Win Ratio:</span>
                         <span id="win-ratio-badge" class="badge-value font-mono">0.00%</span>
                     </div>
-                    <div class="stat-badge">
-                        <span class="badge-label">Realized:</span>
-                        <span id="realized-pnl-badge" class="badge-value font-mono">0.00</span>
-                    </div>
+                    <!-- Hold All Trades Master Button -->
+                    <button id="btn-system-hold" data-state="active" onclick="toggleHoldSystem()" title="Pause / Resume all bot triggers and pending trade executions" style="font-size: 0.68rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: 6px; border: 1px solid rgba(245,158,11,0.3); background: rgba(245,158,11,0.12); color: #f59e0b; cursor: pointer; letter-spacing: 0.02em; white-space: nowrap;">⏸️ Hold All Trades</button>
                 </div>
                 <!-- Mode Badge -->
                 <div id="trading-mode-badge" style="font-size: 0.65rem; font-weight: 700; padding: 0.25rem 0.6rem; border-radius: 6px; letter-spacing: 0.05em; text-transform: uppercase; background-color: rgba(59, 130, 246, 0.15); color: #3b82f6;">
@@ -39,6 +43,15 @@
                 <div id="status-badge" class="status-badge status-active">
                     <span class="status-dot"></span>
                     <span id="status-text" class="status-label">Active</span>
+                </div>
+                <!-- Top Workstation Dock Switchers -->
+                <div class="header-dock-controls desktop-only" style="display: flex; gap: 0.35rem; align-items: center; margin-left: 0.25rem; border-left: 1px solid var(--border-color); padding-left: 0.5rem;">
+                    <button id="top-btn-toggle-left" class="dock-toggle-btn active" onclick="toggleLeftCol()" title="Toggle Bots Studio (Left Column)">
+                        <span>🤖 Bots</span>
+                    </button>
+                    <button id="top-btn-toggle-right" class="dock-toggle-btn active" onclick="toggleRightCol()" title="Toggle Settings Dock (Right Column)">
+                        <span>⚙️ Settings</span>
+                    </button>
                 </div>
                 <!-- Logout Button -->
                 <button id="btn-logout" class="logout-btn" onclick="logout()" title="Logout of work session">
@@ -54,855 +67,1328 @@
             <span><strong>API Server Not Connected:</strong> Live MCX broker market data feed is offline. Simulated ticks halted.</span>
         </div>
 
-        <!-- Top Workflow Flow Tracker banner -->
-        <div id="top-workflow-banner" class="workflow-banner">
-            <div class="workflow-flow-top">
-                <div class="wf-step active" id="wf-step-scan">
-                    <span class="wf-dot"></span>
-                    <span class="wf-label">1. Scanning Spread</span>
-                </div>
-                <div class="wf-arrow">➔</div>
-                <div class="wf-step" id="wf-step-liquidity">
-                    <span class="wf-dot"></span>
-                    <span class="wf-label">2. Depth Check</span>
-                </div>
-                <div class="wf-arrow">➔</div>
-                <div class="wf-step" id="wf-step-order1">
-                    <span class="wf-dot"></span>
-                    <span class="wf-label">3. Order Leg 1</span>
-                </div>
-                <div class="wf-arrow">➔</div>
-                <div class="wf-step" id="wf-step-order2">
-                    <span class="wf-dot"></span>
-                    <span class="wf-label">4. Order Leg 2</span>
-                </div>
-                <div class="wf-arrow">➔</div>
-                <div class="wf-step" id="wf-step-position">
-                    <span class="wf-dot"></span>
-                    <span class="wf-label">5. Holding Position</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Quick Help Guide -->
-        <section class="help-section" style="background-color: rgba(59,130,246,0.05); border: 1px solid rgba(59,130,246,0.15); border-radius: 10px; padding: 0.75rem 1rem; margin-bottom: 0.1rem;">
-            <div id="toggle-help-btn" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
-                <h3 style="font-size: 0.82rem; color: #60A5FA; display: flex; align-items: center; gap: 0.4rem; font-weight: 700; margin: 0;">
-                    💡 Understanding Spread Arbitrage (Click to Toggle)
-                </h3>
-                <span id="help-arrow" style="font-size: 0.8rem; color: #60A5FA; font-weight: 700;">▼</span>
-            </div>
-            <div id="help-content" style="display: none; margin-top: 0.75rem; border-top: 1px dashed rgba(59,130,246,0.2); padding-top: 0.65rem; font-size: 0.76rem; color: #94A3B8; line-height: 1.5;">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
-                    <div>
-                        <strong style="color: #60A5FA; display: block; margin-bottom: 0.2rem;">🔹 What is Arbitrage?</strong>
-                        Arbitrage occurs when there is a pricing discrepancy (Spread) between two highly correlated Gold contracts (GOLD_PETAL and GOLD_MINI). This bot aims to capture profits when this spread deviates from standard levels.
-                        <br><br>
-                        <strong style="color: #60A5FA; display: block; margin-bottom: 0.2rem;">🔹 Scenario 1: Spread Expansion (Spread is Low)</strong>
-                        When the spread is <strong style="color: #E2E8F0;">850 or lower</strong> (undervalued), we execute: <strong style="color: #34D399;">Buy Petal & Sell Mini</strong>. We expect the spread to expand back to its target of <strong style="color: #E2E8F0;">1050</strong>, where we exit to book profits.
+        <!-- 3-Column Professional Workstation Layout -->
+        <div class="workstation-layout" id="workstation-layout">
+            
+            <!-- =========================================================================
+                 LEFT COLUMN (440px): Dedicated Bots & Order Execution Studio
+                 ========================================================================= -->
+            <aside class="workstation-col workstation-col-left" id="workstation-col-left">
+                <div class="workstation-col-header col-bots">
+                    <div style="display: flex; align-items: center; gap: 0.45rem;">
+                        <span class="col-title">🤖 <span>Order &amp; Bot Execution Pad</span></span>
+                        <span class="col-badge">Studio</span>
                     </div>
-                    <div>
-                        <strong style="color: #60A5FA; display: block; margin-bottom: 0.2rem;">🔹 Scenario 2: Spread Contraction (Spread is High)</strong>
-                        When the spread is <strong style="color: #E2E8F0;">1050 or higher</strong> (overvalued), we execute: <strong style="color: #F87171;">Sell Petal & Buy Mini</strong>. We expect the spread to contract back down to its entry level of <strong style="color: #E2E8F0;">850</strong>, where we exit to book profits.
-                        <br><br>
-                        <strong style="color: #60A5FA; display: block; margin-bottom: 0.2rem;">🔹 P&L Calculation: Multipliers</strong>
-                        - <strong style="color: #E2E8F0;">GOLD_PETAL (Leg 1)</strong> has a multiplier of <strong style="color: #FCD34D;">100x</strong> (1 INR change = 100 INR P&L).
-                        - <strong style="color: #E2E8F0;">GOLD_MINI (Leg 2)</strong> has a multiplier of <strong style="color: #FCD34D;">10x</strong> (1 INR change = 10 INR P&L).
-                        - P&L is calculated automatically depending on the execution direction.
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Month Master Live Spread Section -->
-        <section id="month-master-live-section" style="display: none; margin-bottom: 1.25rem;">
-            <h3 style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary); margin: 0 0 0.5rem 0; display: flex; align-items: center; gap: 0.4rem;">
-                📊 Month Master Live Spreads
-            </h3>
-            <div id="month-master-live-cards" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem;">
-                <!-- Dynamic cards will be generated here -->
-            </div>
-        </section>
-
-        <!-- Main Stats Grid -->
-        <main class="stats-grid">
-            <!-- Card 1: Gold Petal -->
-            <div class="metric-card double-card" id="card-petal">
-                <div class="metric-header">
-                    <span class="symbol-name" id="petal-symbol-name">GOLD_PETAL</span>
-                    <div class="tooltip-container">
-                        <span>ⓘ</span>
-                        <span class="tooltip-text">Gold Petal contract on MCX. Price is per 10 grams (Multiplier = 10x).</span>
-                    </div>
-                    <span class="asset-type">10x Mult</span>
-                </div>
-                <div class="metric-body">
-                    <span id="petal-ltp" class="price-value">0.00</span>
-                    <span class="currency">INR</span>
-                </div>
-                <!-- 5-Level Market Depth Table -->
-                <div class="orderbook-widget">
-                    <div class="ob-header">
-                        <span class="ob-hdr-item">Qty</span>
-                        <span class="ob-hdr-item">Ord</span>
-                        <span class="ob-hdr-item text-green">Bid</span>
-                        <span class="ob-hdr-item text-red">Ask</span>
-                        <span class="ob-hdr-item">Ord</span>
-                        <span class="ob-hdr-item">Qty</span>
-                    </div>
-                    <div class="ob-rows" id="petal-ob-rows">
-                        <!-- Dynamic rows (1 to 5) -->
-                        <div class="ob-row-placeholder">Loading depth data...</div>
-                    </div>
-                </div>
-                <div class="metric-footer" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                    <span class="footer-label" id="petal-entry-info">Entry: --</span>
-                    <div class="depth-container">
-                        <div class="depth-bar-wrapper">
-                            <div id="petal-depth-bid" class="depth-bid" style="width: 50%;"></div>
-                            <div id="petal-depth-ask" class="depth-ask" style="width: 50%;"></div>
-                        </div>
-                        <div class="depth-details">
-                            <span class="depth-buyer-lbl">B: <strong id="petal-buy-qty" class="font-mono">--</strong></span>
-                            <span class="depth-pct-badge" id="petal-depth-ratio">50% / 50%</span>
-                            <span class="depth-seller-lbl">S: <strong id="petal-sell-qty" class="font-mono">--</strong></span>
-                        </div>
-                    </div>
-                    <div style="font-size: 0.65rem; color: var(--text-secondary); display: flex; justify-content: space-between; margin-top: 0.15rem;">
-                        <span>Total Volume:</span>
-                        <span id="petal-volume" class="font-mono" style="font-weight: 600;">--</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Card 2: Gold Mini -->
-            <div class="metric-card double-card" id="card-mini">
-                <div class="metric-header">
-                    <span class="symbol-name" id="mini-symbol-name">GOLD_MINI</span>
-                    <div class="tooltip-container">
-                        <span>ⓘ</span>
-                        <span class="tooltip-text">Gold Mini contract on MCX. Price is per 10 grams (Multiplier = 1x).</span>
-                    </div>
-                    <span class="asset-type">1x Mult</span>
-                </div>
-                <div class="metric-body">
-                    <span id="mini-ltp" class="price-value">0.00</span>
-                    <span class="currency">INR</span>
-                </div>
-                <!-- 5-Level Market Depth Table -->
-                <div class="orderbook-widget">
-                    <div class="ob-header">
-                        <span class="ob-hdr-item">Qty</span>
-                        <span class="ob-hdr-item">Ord</span>
-                        <span class="ob-hdr-item text-green">Bid</span>
-                        <span class="ob-hdr-item text-red">Ask</span>
-                        <span class="ob-hdr-item">Ord</span>
-                        <span class="ob-hdr-item">Qty</span>
-                    </div>
-                    <div class="ob-rows" id="mini-ob-rows">
-                        <!-- Dynamic rows (1 to 5) -->
-                        <div class="ob-row-placeholder">Loading depth data...</div>
-                    </div>
-                </div>
-                <div class="metric-footer" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                    <span class="footer-label" id="mini-entry-info">Entry: --</span>
-                    <div class="depth-container">
-                        <div class="depth-bar-wrapper">
-                            <div id="mini-depth-bid" class="depth-bid" style="width: 50%;"></div>
-                            <div id="mini-depth-ask" class="depth-ask" style="width: 50%;"></div>
-                        </div>
-                        <div class="depth-details">
-                            <span class="depth-buyer-lbl">B: <strong id="mini-buy-qty" class="font-mono">--</strong></span>
-                            <span class="depth-pct-badge" id="mini-depth-ratio">50% / 50%</span>
-                            <span class="depth-seller-lbl">S: <strong id="mini-sell-qty" class="font-mono">--</strong></span>
-                        </div>
-                    </div>
-                    <div style="font-size: 0.65rem; color: var(--text-secondary); display: flex; justify-content: space-between; margin-top: 0.15rem;">
-                        <span>Total Volume:</span>
-                        <span id="mini-volume" class="font-mono" style="font-weight: 600;">--</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Card 3: Current Spread -->
-            <div class="metric-card" id="card-spread">
-                <div class="metric-header">
-                    <span class="symbol-name">LIVE SPREAD</span>
-                    <div class="tooltip-container">
-                        <span>ⓘ</span>
-                        <span class="tooltip-text">Difference between Gold Petal LTP and Gold Mini LTP. Spread = Petal Price - Mini Price.</span>
-                    </div>
-                    <span class="asset-type">Petal - Mini</span>
-                </div>
-                <div class="metric-body">
-                    <span id="current-spread" class="price-value">0.00</span>
-                    <span class="currency">Diff</span>
-                </div>
-                <div class="depth-spreads-subpanel" style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.7rem; margin-top: 0.5rem; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 0.5rem; width: 100%;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="color: var(--text-secondary);">Depth Buy Diff (Buy P / Sell M):</span>
-                        <strong id="depth-buy-spread" class="font-mono" style="color: var(--accent-green);">0.00</strong>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="color: var(--text-secondary);">Depth Sell Diff (Sell P / Buy M):</span>
-                        <strong id="depth-sell-spread" class="font-mono" style="color: var(--accent-red);">0.00</strong>
-                    </div>
-                </div>
-                <!-- Visual Spread Gauge -->
-                <div style="margin: 0.35rem 0; width: 100%;">
-                    <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--text-secondary); margin-bottom: 0.15rem;">
-                        <span>Entry (<span id="gauge-entry-label">850</span>)</span>
-                        <span id="gauge-percent">0%</span>
-                        <span>Target (<span id="gauge-target-label">1050</span>)</span>
-                    </div>
-                    <div style="width: 100%; height: 6px; background-color: #E2E8F0; border-radius: 3px; overflow: hidden; position: relative;">
-                        <div id="spread-gauge-bar" style="width: 0%; height: 100%; background-color: var(--accent-blue); transition: width 0.25s ease, background-color 0.25s ease;"></div>
-                    </div>
-                </div>
-                <div class="metric-footer">
-                    <span class="footer-label" id="spread-entry-info">Entry Spread: --</span>
-                </div>
-            </div>
-        </main>
-
-        <!-- Section 1: Active & Pending Manual Trades (Now at the top) -->
-        <section class="manual-trades-section" style="margin-bottom: 1.25rem; width: 100%;">
-            <div class="data-card manual-trades-panel" style="width: 100%;">
-                <div class="panel-header">
-                    <h2>Active & Pending Manual Trades</h2>
-                    <button id="export-manual-csv-btn" class="csv-export-button">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        Export CSV
+                    <button type="button" class="col-collapse-btn" onclick="toggleLeftCol()" title="Collapse Left Sidebar (Focus Mode)">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                        <span>Collapse</span>
                     </button>
                 </div>
-                <div class="table-container">
-                    <table class="history-table">
-                        <thead>
-                            <tr>
-                                <th style="width: 45px;">ID</th>
-                                <th style="width: 90px;">Time</th>
-                                <th style="width: 170px;">Symbols (Leg 1 / Leg 2)</th>
-                                <th style="width: 90px;">Direction</th>
-                                <th style="width: 50px;">Qty</th>
-                                <th style="width: 110px;">Trigger Diff</th>
-                                <th style="width: 80px;">Status</th>
-                                <th>Entry Prices (Petal / Mini)</th>
-                                <th style="width: 130px;">Live P&L</th>
-                                <th style="text-align: right; padding-right: 1.5rem; width: 100px;">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody id="manual-trades-body">
-                            <tr>
-                                <td colspan="10" class="empty-table">No active or pending manual trades.</td>
-                            </tr>
-                        </tbody>
-                    </table>
+
+                <!-- Segmented Mode Pill Switcher -->
+                <div class="panel-tab-switcher">
+                    <button type="button" class="panel-tab-btn active tab-accent-amber" id="left-btn-lots" onclick="switchLeftTab('lots')">
+                        <span>🎯 Lots Bot</span>
+                        <span class="tab-badge" id="left-badge-lots" style="display: none;">0</span>
+                    </button>
+                    <button type="button" class="panel-tab-btn tab-accent-blue" id="left-btn-manual" onclick="switchLeftTab('manual')">
+                        <span>⚡ Manual</span>
+                    </button>
+                    <button type="button" class="panel-tab-btn tab-accent-green" id="left-btn-grid" onclick="switchLeftTab('grid')">
+                        <span>🤖 Grid Bot</span>
+                        <span class="tab-badge" id="left-badge-grid" style="display: none;">0</span>
+                    </button>
+                    <button type="button" class="panel-tab-btn" id="left-btn-slicer" onclick="switchLeftTab('slicer')">
+                        <span>⏱️ Slicer</span>
+                        <span class="tab-badge" id="left-badge-slicer" style="display: none;">0</span>
+                    </button>
                 </div>
-            </div>
-        </section>
 
-        <!-- Section 2: Dynamic Workstation Controls (Collapsible) -->
-        <section class="control-board" style="margin-bottom: 1.25rem;">
-            <!-- Left Side: Order Execution -->
-            <div class="control-card execution-panel collapsible-card" id="card-execution">
-                <div class="card-header-toggle" onclick="toggleCard('card-execution')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
-                    <h2 style="margin: 0; font-size: 0.88rem; font-weight: 600; color: var(--text-primary);">Manual Trade Entry & Exit</h2>
-                    <span class="toggle-arrow" style="display: inline-block; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s;">▼</span>
-                </div>
-                <div class="card-content" style="display: none; margin-top: 1rem; flex-direction: column; gap: 1.1rem;">
-                    <div class="direction-selector">
-                        <span class="rule-label">Choose Strategy Direction
-                            <div class="tooltip-container">
-                                <span>ⓘ</span>
-                                <span class="tooltip-text">Choose the trade setup direction. Expansion is buying spread; Contraction is selling spread.</span>
+                <!-- PANE 1: Trade Automation with Lots (Default) -->
+                <div id="left-pane-lots" class="left-pane" data-tab="automation">
+                    <div class="control-card month-master-panel collapsible-card" id="card-trade-automation-lots" style="width: 100%; border-top: 3px solid #f59e0b; padding: 1.1rem;">
+                        <div class="card-header-toggle" onclick="toggleCard('card-trade-automation-lots')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <h2 style="margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--text-primary); border-bottom: none; padding-bottom: 0;">🎯 Trade Automation with Lots</h2>
+                                <span style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.65rem; font-weight: 700; padding: 0.12rem 0.45rem; border-radius: 4px;">CUSTOM LOTS</span>
                             </div>
-                        </span>
-                        <div class="toggle-buttons">
-                            <label class="dir-btn">
-                                <input type="radio" name="trade-direction" value="Expansion" checked>
-                                <span class="dir-btn-label">Spread Expansion<br><small>Buy Petal / Sell Mini</small></span>
-                            </label>
-                            <label class="dir-btn">
-                                <input type="radio" name="trade-direction" value="Contraction">
-                                <span class="dir-btn-label">Spread Contraction<br><small>Sell Petal / Buy Mini</small></span>
-                            </label>
+                            <span class="toggle-arrow" style="display: inline-block; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s; transform: rotate(180deg);">▼</span>
                         </div>
-                    </div>
-
-                    <div class="config-item" style="margin-top: 0.8rem; margin-bottom: 0.8rem;">
-                        <label for="manual-trigger-diff" class="rule-label">Trigger Diff (Optional)
-                            <div class="tooltip-container">
-                                <span>ⓘ</span>
-                                <span class="tooltip-text">Specify a target difference. E.g., for Expansion: buy if spread &le; diff. For Contraction: sell if spread &ge; diff. Leave empty to enter immediately.</span>
-                            </div>
-                        </label>
-                        <input type="number" id="manual-trigger-diff" class="rule-input font-mono" placeholder="Immediate (e.g. 1500)" style="width: 100%; box-sizing: border-box;" step="any">
-                    </div>
-
-                    <div class="execution-actions">
-                        <button id="entry-btn" class="action-btn entry-button">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M12 5v14M5 12h14"/></svg>
-                            Manual Entry
-                            <div class="tooltip-container" style="color: #FFFFFF; background: rgba(255,255,255,0.25); margin-left: 0.4rem;">
-                                <span>ⓘ</span>
-                                <span class="tooltip-text" style="background-color: #1E293B; color: #FFFFFF;">Instantly enter arbitrage positions based on the selected direction.</span>
-                            </div>
-                        </button>
-                        <button id="exit-btn" class="action-btn exit-button" disabled>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="9" x2="15" y2="15"></line><line x1="15" y1="9" x2="9" y2="15"></line></svg>
-                            Square Off (Exit)
-                            <div class="tooltip-container" style="color: #FFFFFF; background: rgba(255,255,255,0.25); margin-left: 0.4rem;">
-                                <span>ⓘ</span>
-                                <span class="tooltip-text" style="background-color: #1E293B; color: #FFFFFF;">Reverse active orders to completely close all open legs.</span>
-                            </div>
-                        </button>
-                    </div>
-
-                    <div class="emergency-section">
-                        <button id="kill-switch-btn" class="kill-switch-button">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
-                            EMERGENCY KILL SWITCH
-                            <div class="tooltip-container" style="color: #FFFFFF; background: rgba(255,255,255,0.25); margin-left: 0.4rem;">
-                                <span>ⓘ</span>
-                                <span class="tooltip-text" style="background-color: #1E293B; color: #FFFFFF;">Instantly square off everything and halt bot executions completely.</span>
-                            </div>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right Side: Configs & Parameters -->
-            <div class="control-card configs-panel collapsible-card" id="card-configs">
-                <div class="card-header-toggle" onclick="toggleCard('card-configs')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
-                    <h2 style="margin: 0; font-size: 0.88rem; font-weight: 600; color: var(--text-primary);">Strategy Controls & Safety</h2>
-                    <span class="toggle-arrow" style="display: inline-block; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s;">▼</span>
-                </div>
-                <div class="card-content" style="display: none; margin-top: 1rem; flex-direction: column; gap: 1.1rem;">
-                    <div class="configs-inputs-grid">
-                        <div class="config-item">
-                            <label for="input-entry" class="rule-label">Entry Spread Threshold
-                                <div class="tooltip-container">
-                                    <span>ⓘ</span>
-                                    <span class="tooltip-text">The spread value (difference) at which the bot will automatically enter trades.</span>
-                                </div>
-                            </label>
-                            <input type="number" id="input-entry" class="rule-input font-mono" value="1000">
-                        </div>
-                        <div class="config-item">
-                            <label for="input-target" class="rule-label">Target Spread Threshold
-                                <div class="tooltip-container">
-                                    <span>ⓘ</span>
-                                    <span class="tooltip-text">The target spread value at which the bot will automatically book profits and close positions.</span>
-                                </div>
-                            </label>
-                            <input type="number" id="input-target" class="rule-input font-mono" value="1150">
-                        </div>
-                        <div class="config-item">
-                            <label for="input-sl" class="rule-label">Stop-Loss Spread Threshold
-                                <div class="tooltip-container">
-                                    <span>ⓘ</span>
-                                    <span class="tooltip-text">The maximum risk spread limit at which the bot automatically exits the position.</span>
-                                </div>
-                            </label>
-                            <input type="number" id="input-sl" class="rule-input font-mono" value="600">
-                        </div>
-                        <div class="config-item">
-                            <label for="input-capital" class="rule-label">Trading Capital (INR)
-                                <div class="tooltip-container">
-                                    <span>ⓘ</span>
-                                    <span class="tooltip-text">Initial capital used to compute portfolio balance and percentage returns.</span>
-                                </div>
-                            </label>
-                            <input type="number" id="input-capital" class="rule-input font-mono" value="500000">
-                        </div>
-                        
-                        <div class="config-item">
-                            <label for="input-quantity" class="rule-label">Order Quantity (Lots)
-                                <div class="tooltip-container">
-                                    <span>ⓘ</span>
-                                    <span class="tooltip-text">The number of contract lots to trade for Leg 1 and Leg 2.</span>
-                                </div>
-                            </label>
-                            <input type="number" id="input-quantity" class="rule-input font-mono" value="1" min="1">
-                        </div>
-                        
-                        <div class="config-item">
-                            <label for="input-spread-buffer" class="rule-label">Spread Buffer / Tolerance
-                                <div class="tooltip-container">
-                                    <span>ⓘ</span>
-                                    <span class="tooltip-text">Tolerance range for matching entry/exit spread thresholds.</span>
-                                </div>
-                            </label>
-                            <input type="number" id="input-spread-buffer" class="rule-input font-mono" value="0" min="0">
-                        </div>
-                        
-                        <div class="config-item checkbox-input-group">
-                            <div class="checkbox-row" style="margin-top: 1.6rem;">
-                                <input type="checkbox" id="checkbox-contraction-entry">
-                                <label for="checkbox-contraction-entry" class="rule-label">Auto Contraction Entry
-                                    <div class="tooltip-container">
-                                        <span>ⓘ</span>
-                                        <span class="tooltip-text">Allows the bot to automatically enter Contraction positions when spread is high.</span>
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
-                        
-                        <div class="config-item checkbox-input-group">
-                            <div class="checkbox-row" style="margin-top: 1.6rem;">
-                                <input type="checkbox" id="checkbox-spread-exit" checked>
-                                <label for="checkbox-spread-exit" class="rule-label">Auto Spread-Based Exit
-                                    <div class="tooltip-container">
-                                        <span>ⓘ</span>
-                                        <span class="tooltip-text">Allows the bot to exit positions automatically based on target/entry spread values.</span>
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
-                        <div class="config-item checkbox-input-group">
-                            <div class="checkbox-row">
-                                <input type="checkbox" id="checkbox-target">
-                                <label for="checkbox-target" class="rule-label">Auto Target (PnL INR)
-                                    <div class="tooltip-container">
-                                        <span>ⓘ</span>
-                                        <span class="tooltip-text">Auto square off once the total net profit reaches this currency value in rupees.</span>
-                                    </div>
-                                </label>
-                            </div>
-                            <input type="number" id="input-auto-target-val" class="rule-input font-mono" value="5000">
-                        </div>
-                        <div class="config-item checkbox-input-group">
-                            <div class="checkbox-row">
-                                <input type="checkbox" id="checkbox-sl">
-                                <label for="checkbox-sl" class="rule-label">Auto Stop Loss (PnL INR)
-                                    <div class="tooltip-container">
-                                        <span>ⓘ</span>
-                                        <span class="tooltip-text">Auto square off once the total net loss hits this negative currency value in rupees.</span>
-                                    </div>
-                                </label>
-                            </div>
-                            <input type="number" id="input-auto-sl-val" class="rule-input font-mono" value="-3000">
-                        </div>
-                        <div class="config-item checkbox-input-group">
-                            <div class="checkbox-row">
-                                <input type="checkbox" id="checkbox-squareoff">
-                                <label for="checkbox-squareoff" class="rule-label">Auto Square Off (Time)
-                                    <div class="tooltip-container">
-                                        <span>ⓘ</span>
-                                        <span class="tooltip-text">Specify a time (24hr HH:MM format) to force-close any open positions automatically.</span>
-                                    </div>
-                                </label>
-                            </div>
-                            <input type="text" id="input-auto-squareoff-time" class="rule-input font-mono" value="23:30" placeholder="HH:MM">
-                        </div>
-                    </div>
-                    
-                    <div class="broker-configs-section" style="border-top: 1px dashed var(--border-color); padding-top: 0.85rem; margin-top: 0.75rem;">
-                        <div style="display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap;">
-                            <div style="display: flex; gap: 0.5rem; align-items: center;">
-                                <span class="rule-label" style="font-weight: 700; color: #1e293b;">Select Active Broker:</span>
-                                <select id="select-broker" class="rule-input font-mono" style="padding: 0.25rem 0.5rem; width: 140px; font-weight: 600; cursor: pointer; border-radius: 6px;">
-                                    <option value="AngelOne">Angel One API</option>
-                                    <option value="Dhan">Dhan API</option>
-                                    <option value="Groww">Groww API</option>
-                                    <option value="Upstox">Upstox API</option>
-                                    <option value="Simulation">Simulation Mode</option>
-                                </select>
-                            </div>
-                            <div style="display: flex; gap: 0.5rem; align-items: center; flex: 1; min-width: 200px;">
-                                <span class="rule-label" style="font-weight: 700; color: #1e293b;">Quick Select Pair:</span>
-                                <select id="quick-select-month-pair" class="rule-input font-mono" style="padding: 0.25rem 0.5rem; flex: 1; font-weight: 600; cursor: pointer; border-radius: 6px; border: 1px solid var(--border-color); background: white;">
-                                    <option value="">-- Select Mapped Pair --</option>
-                                </select>
-                            </div>
-                        </div>
-                        
-                        <!-- Angel One Config Fields -->
-                        <div id="angelone-fields" class="configs-inputs-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 0.5rem;">
-                            <div class="config-item">
-                                <label for="input-angelone-client-id" class="rule-label">Client ID</label>
-                                <input type="text" id="input-angelone-client-id" class="rule-input font-mono" placeholder="Client ID">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-angelone-password" class="rule-label">Password / PIN</label>
-                                <input type="password" id="input-angelone-password" class="rule-input font-mono" placeholder="Password">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-angelone-totp" class="rule-label">TOTP Secret</label>
-                                <input type="password" id="input-angelone-totp" class="rule-input font-mono" placeholder="TOTP Secret">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-angelone-api-key" class="rule-label">API Key</label>
-                                <input type="text" id="input-angelone-api-key" class="rule-input font-mono" value="e72eCDuy" placeholder="API Key">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-angelone-petal-symbol" class="rule-label">Leg 1 Symbol</label>
-                                <input type="text" id="input-angelone-petal-symbol" class="rule-input font-mono" value="GOLDPETAL26FEBFUT">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-angelone-petal-token" class="rule-label">Leg 1 Token</label>
-                                <input type="text" id="input-angelone-petal-token" class="rule-input font-mono" value="250000">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-angelone-mini-symbol" class="rule-label">Leg 2 Symbol</label>
-                                <input type="text" id="input-angelone-mini-symbol" class="rule-input font-mono" value="GOLDMINI26FEBFUT">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-angelone-mini-token" class="rule-label">Leg 2 Token</label>
-                                <input type="text" id="input-angelone-mini-token" class="rule-input font-mono" value="250001">
-                            </div>
-                        </div>
-
-                        <!-- Dhan Config Fields -->
-                        <div id="dhan-fields" class="configs-inputs-grid" style="display: none; grid-template-columns: repeat(4, 1fr); margin-bottom: 0.5rem;">
-                            <div class="config-item">
-                                <label for="input-dhan-client-id" class="rule-label">Client ID / User ID</label>
-                                <input type="text" id="input-dhan-client-id" class="rule-input font-mono" placeholder="Dhan Client ID">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-dhan-access-token" class="rule-label">Access Token</label>
-                                <input type="password" id="input-dhan-access-token" class="rule-input font-mono" placeholder="Dhan Access Token">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-dhan-petal-symbol" class="rule-label">Leg 1 Symbol</label>
-                                <input type="text" id="input-dhan-petal-symbol" class="rule-input font-mono" value="GOLDPETAL31AUG26FUT">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-dhan-petal-token" class="rule-label">Leg 1 Token</label>
-                                <input type="text" id="input-dhan-petal-token" class="rule-input font-mono" placeholder="Dhan Leg 1 Token">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-dhan-mini-symbol" class="rule-label">Leg 2 Symbol</label>
-                                <input type="text" id="input-dhan-mini-symbol" class="rule-input font-mono" value="GOLDM04SEP26FUT">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-dhan-mini-token" class="rule-label">Leg 2 Token</label>
-                                <input type="text" id="input-dhan-mini-token" class="rule-input font-mono" placeholder="Dhan Leg 2 Token">
-                            </div>
-                        </div>
-
-                        <!-- Groww Config Fields -->
-                        <div id="groww-fields" class="configs-inputs-grid" style="display: none; grid-template-columns: repeat(4, 1fr); margin-bottom: 0.5rem;">
-                            <div class="config-item">
-                                <label for="input-groww-client-id" class="rule-label">Client ID / User ID</label>
-                                <input type="text" id="input-groww-client-id" class="rule-input font-mono" placeholder="Groww Client ID">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-groww-api-key" class="rule-label">API Key / App ID</label>
-                                <input type="text" id="input-groww-api-key" class="rule-input font-mono" placeholder="Groww API Key">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-groww-secret" class="rule-label">API Secret / Auth Token</label>
-                                <input type="password" id="input-groww-secret" class="rule-input font-mono" placeholder="Secret Key / Token">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-groww-petal-symbol" class="rule-label">Leg 1 Symbol</label>
-                                <div style="display: flex; gap: 0.25rem; align-items: center;">
-                                    <input type="text" id="input-groww-petal-symbol" class="rule-input font-mono" style="flex: 1; min-width: 0;" value="GOLDPETAL31JUL26FUT">
-                                    <select id="select-groww-petal-dropdown" class="rule-input font-mono" style="width: 100px; padding: 0.25rem; font-size: 0.75rem; cursor: pointer; border-radius: 6px; border: 1px solid var(--border-color); background: white;">
-                                        <option value="">-- Quick --</option>
-                                        <option value="GOLDPETAL31JUL26FUT">31JUL26</option>
-                                        <option value="GOLDPETAL31AUG26FUT">31AUG26</option>
-                                        <option value="GOLDPETAL30NOV26FUT">30NOV26</option>
+                        <div class="card-content" style="display: flex; margin-top: 0.85rem; flex-direction: column; gap: 0.85rem;">
+                            <!-- Form Inputs in 2 Spacious Columns -->
+                            <div class="configs-inputs-grid" style="grid-template-columns: repeat(2, 1fr); gap: 0.65rem;">
+                                <div class="config-item">
+                                    <label class="rule-label">Select Month Pair</label>
+                                    <select id="ta-lots-select-month" class="rule-input font-mono" style="padding: 0.35rem 0.5rem; cursor: pointer; border-radius: 6px; background: white; border: 1px solid var(--border-color); color: #1e293b; font-weight: 600; width: 100%; box-sizing: border-box;">
+                                        <option value="-1">-- Select Month --</option>
                                     </select>
                                 </div>
-                            </div>
-                            <div class="config-item">
-                                <label for="input-groww-mini-symbol" class="rule-label">Leg 2 Symbol</label>
-                                <div style="display: flex; gap: 0.25rem; align-items: center;">
-                                    <input type="text" id="input-groww-mini-symbol" class="rule-input font-mono" style="flex: 1; min-width: 0;" value="GOLDM05AUG26FUT">
-                                    <select id="select-groww-mini-dropdown" class="rule-input font-mono" style="width: 100px; padding: 0.25rem; font-size: 0.75rem; cursor: pointer; border-radius: 6px; border: 1px solid var(--border-color); background: white;">
-                                        <option value="">-- Quick --</option>
-                                        <option value="GOLDM05AUG26FUT">05AUG26</option>
-                                        <option value="GOLDM04SEP26FUT">04SEP26</option>
-                                        <option value="GOLDM04DEC26FUT">04DEC26</option>
+                                <div class="config-item">
+                                    <label class="rule-label">Strategy Direction</label>
+                                    <select id="ta-lots-select-direction" class="rule-input font-mono" style="padding: 0.35rem 0.5rem; cursor: pointer; border-radius: 6px; background: white; border: 1px solid var(--border-color); color: #1e293b; font-weight: 600; width: 100%; box-sizing: border-box;">
+                                        <option value="Expansion">Spread Expansion (Buy P / Sell M)</option>
+                                        <option value="Contraction">Spread Contraction (Sell P / Buy M)</option>
                                     </select>
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Base Entry Diff (1st Order)</label>
+                                    <input type="number" id="ta-lots-input-entry-diff" class="rule-input font-mono" value="900" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Averaging Step Size</label>
+                                    <input type="number" id="ta-lots-input-averaging-step" class="rule-input font-mono" value="50" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Exit Profit Gap</label>
+                                    <input type="number" id="ta-lots-input-exit-gap" class="rule-input font-mono" value="100" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                                <div class="config-item checkbox-input-group" style="display: flex; gap: 0.5rem; align-items: center; margin-top: 1rem;">
+                                    <div class="toggle-group" style="display: flex; align-items: center; gap: 0.5rem;">
+                                        <span class="rule-label" style="margin-bottom: 0;">Paper Mode</span>
+                                        <label class="switch">
+                                            <input type="checkbox" id="ta-lots-checkbox-paper-mode" checked>
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="config-item" style="grid-column: 1 / -1;">
+                                    <label class="rule-label">Lots Sequence (Comma-separated, e.g. 2, 3, 1)
+                                        <div class="tooltip-container">
+                                            <span>ⓘ</span>
+                                            <span class="tooltip-text">Enter lots for each order level separated by commas (e.g. 2, 3, 1). Total orders will equal number of levels.</span>
+                                        </div>
+                                    </label>
+                                    <input type="text" id="ta-lots-input-lots" class="rule-input font-mono" value="2, 3, 1" placeholder="e.g. 2, 3, 1" style="width: 100%; box-sizing: border-box; font-weight: 700; color: #f59e0b; font-size: 0.92rem;">
+                                </div>
+                            </div>
+
+                            <!-- Live Visual Grid Ladder Preview -->
+                            <div style="background: rgba(245, 158, 11, 0.04); border: 1px dashed rgba(245, 158, 11, 0.25); border-radius: 6px; padding: 0.65rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+                                    <span style="font-size: 0.74rem; font-weight: 700; color: #f59e0b; display: flex; align-items: center; gap: 0.35rem;">
+                                        <span>🪜</span> Order Ladder Preview
+                                    </span>
+                                    <span id="ta-lots-preview-total" style="font-size: 0.7rem; color: var(--text-muted); font-family: var(--font-mono); font-weight: 600;">3 Orders | Total: 6 Lots</span>
+                                </div>
+                                <div id="ta-lots-preview-grid" style="display: flex; flex-wrap: wrap; gap: 0.45rem;">
+                                    <!-- Dynamically generated badges -->
+                                </div>
+                            </div>
+
+                            <!-- Anti-Slippage Cooldown Notice -->
+                            <div style="font-size: 0.72rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.4rem; background: rgba(59,130,246,0.05); padding: 0.4rem 0.6rem; border-radius: 4px; border: 1px solid rgba(59,130,246,0.15);">
+                                <span>⏱️</span>
+                                <span><strong>Anti-Slippage Cooldown:</strong> 10 seconds delay strictly enforced between consecutive order entries and exits.</span>
+                            </div>
+
+                            <button id="ta-lots-add-config-btn" class="update-button" style="width: 100%; padding: 0.5rem 1rem; display: flex; align-items: center; justify-content: center; gap: 0.35rem; background: #f59e0b; color: #000; font-weight: 700; font-size: 0.85rem; border-radius: 6px; box-shadow: 0 2px 6px rgba(245,158,11,0.25);">➕ Add Bot Instance (Lots)</button>
+
+                            <!-- Active Lots Bot Instances Table -->
+                            <div style="border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 0.75rem; margin-top: 0.25rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+                                    <h3 style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary); margin: 0;">🎯 Configured Lots Bot Instances</h3>
+                                </div>
+                                <div id="ta-lots-configs-body" style="max-height: 220px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 0.45rem; padding: 0.25rem 0;">
+                                    <div class="empty-table" style="text-align: center; padding: 1.25rem 0.5rem; color: var(--text-muted); font-size: 0.74rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px;">No lots bot instances configured. Set parameters above and click "Add Bot Instance (Lots)".</div>
                                 </div>
                             </div>
                         </div>
-                        
-                        <!-- Upstox Config Fields -->
-                        <div id="upstox-fields" class="configs-inputs-grid" style="display: none; grid-template-columns: repeat(4, 1fr); margin-bottom: 0.5rem;">
-                            <div class="config-item">
-                                <label for="input-upstox-client-id" class="rule-label">Client ID / App Key</label>
-                                <input type="text" id="input-upstox-client-id" class="rule-input font-mono" placeholder="Upstox API Key">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-upstox-secret" class="rule-label">Client Secret Key</label>
-                                <input type="password" id="input-upstox-secret" class="rule-input font-mono" placeholder="Upstox Secret Key">
-                            </div>
-                            <div class="config-item" style="grid-column: span 2;">
-                                <label for="input-upstox-access-token" class="rule-label">Access Token</label>
-                                <input type="password" id="input-upstox-access-token" class="rule-input font-mono" placeholder="Upstox Access Token">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-upstox-petal-symbol" class="rule-label">Leg 1 key (Instrument Key)</label>
-                                <input type="text" id="input-upstox-petal-symbol" class="rule-input font-mono" value="MCX_FO|41223" placeholder="e.g. MCX_FO|41223">
-                            </div>
-                            <div class="config-item">
-                                <label for="input-upstox-mini-symbol" class="rule-label">Leg 2 key (Instrument Key)</label>
-                                <input type="text" id="input-upstox-mini-symbol" class="rule-input font-mono" value="MCX_FO|41224" placeholder="e.g. MCX_FO|41224">
-                            </div>
-                        </div>
                     </div>
+                </div>
 
-                    <div class="safety-bottom-row">
-                        <div class="toggles-container" style="display: flex; gap: 1.5rem;">
-                            <div class="toggle-group">
-                                <span class="rule-label">Paper Trading Mode</span>
-                                <label class="switch">
-                                    <input type="checkbox" id="input-paper-mode" checked>
-                                    <span class="slider"></span>
+                <!-- PANE 2: Manual Trade Entry & Kill Switch -->
+                <div id="left-pane-manual" class="left-pane" data-tab="automation" style="display: none;">
+                    <div class="control-card execution-panel collapsible-card" id="card-execution" style="padding: 1.1rem;">
+                        <div class="card-header-toggle" onclick="toggleCard('card-execution')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+                            <h2 style="margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--text-primary); border-bottom: none; padding-bottom: 0;">⚡ Manual Trade Pad &amp; Emergency</h2>
+                            <span class="toggle-arrow" style="display: inline-block; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s; transform: rotate(180deg);">▼</span>
+                        </div>
+                        <div class="card-content" style="display: flex; margin-top: 1rem; flex-direction: column; gap: 1.1rem;">
+                            <div class="direction-selector">
+                                <span class="rule-label" style="font-size: 0.76rem; font-weight: 700;">Choose Strategy Direction
+                                    <div class="tooltip-container">
+                                        <span>ⓘ</span>
+                                        <span class="tooltip-text">Expansion is buying spread (Buy Petal / Sell Mini); Contraction is selling spread (Sell Petal / Buy Mini).</span>
+                                    </div>
+                                </span>
+                                <div class="toggle-buttons">
+                                    <label class="dir-btn">
+                                        <input type="radio" name="trade-direction" value="Expansion" checked>
+                                        <span class="dir-btn-label" style="padding: 0.65rem 0.5rem;">
+                                            <strong style="font-size: 0.82rem;">Spread Expansion</strong><br>
+                                            <small style="font-size: 0.68rem; opacity: 0.85;">Buy Petal / Sell Mini</small>
+                                        </span>
+                                    </label>
+                                    <label class="dir-btn">
+                                        <input type="radio" name="trade-direction" value="Contraction">
+                                        <span class="dir-btn-label" style="padding: 0.65rem 0.5rem;">
+                                            <strong style="font-size: 0.82rem;">Spread Contraction</strong><br>
+                                            <small style="font-size: 0.68rem; opacity: 0.85;">Sell Petal / Buy Mini</small>
+                                        </span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="config-item" style="margin-top: 0.25rem; margin-bottom: 0.25rem;">
+                                <label for="manual-trigger-diff" class="rule-label" style="font-size: 0.76rem; font-weight: 700;">Trigger Diff Target (Optional)
+                                    <div class="tooltip-container">
+                                        <span>ⓘ</span>
+                                        <span class="tooltip-text">Specify a target difference. E.g. 1500. Leave empty to execute immediately at market price.</span>
+                                    </div>
                                 </label>
+                                <input type="number" id="manual-trigger-diff" class="rule-input font-mono" placeholder="Immediate Execution (or e.g. 1500)" style="width: 100%; box-sizing: border-box; padding: 0.6rem 0.75rem; font-size: 0.95rem; font-weight: 700;" step="any">
                             </div>
-                            <div class="toggle-group">
-                                <span class="rule-label">Auto Trading</span>
-                                <label class="switch">
-                                    <input type="checkbox" id="input-auto-trading">
-                                    <span class="slider"></span>
-                                </label>
-                            </div>
-                        </div>
-                        <div class="action-buttons-group">
-                            <button id="update-params-btn" class="update-button">Save Parameters</button>
-                            <button id="download-btn" class="metallic-button">Download Logic</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
 
-        <!-- Trade Automation (Grid Arbitrage) Section -->
-        <section class="month-master-section" style="margin-bottom: 1.25rem; width: 100%;">
-            <div class="control-card month-master-panel collapsible-card" id="card-trade-automation" style="width: 100%;">
-                <div class="card-header-toggle" onclick="toggleCard('card-trade-automation')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
-                    <h2 style="margin: 0; font-size: 0.88rem; font-weight: 600; color: var(--text-primary); border-bottom: none; padding-bottom: 0;">🤖 Trade Automation (Grid Arbitrage Bot)</h2>
-                    <span class="toggle-arrow" style="display: inline-block; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s;">▼</span>
-                </div>
-                <div class="card-content" style="display: none; margin-top: 1rem; flex-direction: column; gap: 1.1rem;">
-                    
-                    <!-- Strategy Parameters Input Form -->
-                    <div class="configs-inputs-grid" style="grid-template-columns: repeat(4, 1fr); gap: 0.75rem;">
-                        <div class="config-item">
-                            <label class="rule-label">Select Month Pair</label>
-                            <select id="ta-select-month" class="rule-input font-mono" style="padding: 0.25rem 0.5rem; cursor: pointer; border-radius: 6px; background: white; border: 1px solid var(--border-color); color: #1e293b; font-weight: 600; width: 100%; box-sizing: border-box;">
-                                <option value="-1">-- Select Month --</option>
-                            </select>
-                        </div>
-                        <div class="config-item">
-                            <label class="rule-label">Entry Diff Threshold</label>
-                            <input type="number" id="ta-input-entry-diff" class="rule-input font-mono" value="500" style="width: 100%; box-sizing: border-box;">
-                        </div>
-                        <div class="config-item">
-                            <label class="rule-label">Averaging Step Size</label>
-                            <input type="number" id="ta-input-averaging-step" class="rule-input font-mono" value="50" style="width: 100%; box-sizing: border-box;">
-                        </div>
-                        <div class="config-item">
-                            <label class="rule-label">Exit Profit Gap</label>
-                            <input type="number" id="ta-input-exit-gap" class="rule-input font-mono" value="100" style="width: 100%; box-sizing: border-box;">
-                        </div>
-                        <div class="config-item">
-                            <label class="rule-label">Trade Quantity (Lots)</label>
-                            <input type="number" id="ta-input-quantity" class="rule-input font-mono" value="1" min="1" style="width: 100%; box-sizing: border-box;">
-                        </div>
-                        <div class="config-item">
-                            <label class="rule-label">Strategy Direction</label>
-                            <select id="ta-select-direction" class="rule-input font-mono" style="padding: 0.25rem 0.5rem; cursor: pointer; border-radius: 6px; background: white; border: 1px solid var(--border-color); color: #1e293b; font-weight: 600; width: 100%; box-sizing: border-box;">
-                                <option value="Expansion">Spread Expansion</option>
-                                <option value="Contraction">Spread Contraction</option>
-                            </select>
-                        </div>
-                        
-                        <div class="config-item checkbox-input-group" style="display: flex; gap: 1.5rem; align-items: center; grid-column: span 2; margin-top: 1.25rem;">
-                            <div class="toggle-group" style="display: flex; align-items: center; gap: 0.5rem;">
-                                <span class="rule-label" style="margin-bottom: 0;">Paper Mode</span>
-                                <label class="switch">
-                                    <input type="checkbox" id="ta-checkbox-paper-mode" checked>
-                                    <span class="slider"></span>
-                                </label>
+                            <div class="execution-actions" style="margin-top: 0.5rem;">
+                                <button id="entry-btn" class="action-btn entry-button" style="width: 100%; min-height: 48px; font-size: 0.92rem; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(16,185,129,0.25);">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M12 5v14M5 12h14"/></svg>
+                                    ⚡ EXECUTE MANUAL ENTRY
+                                </button>
+                            </div>
+
+                            <div class="emergency-section" style="margin-top: 0.75rem; border-top: 1px dashed rgba(239,68,68,0.25); padding-top: 1rem;">
+                                <button id="kill-switch-btn" class="kill-switch-button" style="width: 100%; min-height: 44px; font-size: 0.85rem; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 8px;">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                                    🛑 EMERGENCY KILL SWITCH
+                                </button>
+                                <small style="display: block; text-align: center; color: var(--text-muted); font-size: 0.68rem; margin-top: 0.35rem;">Instantly squares off all open positions and halts all bots.</small>
                             </div>
                         </div>
                     </div>
-                    
-                    <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.5rem;">
-                        <button id="ta-add-config-btn" class="update-button" style="width: auto; padding: 0.4rem 1.25rem; display: flex; align-items: center; gap: 0.25rem;">➕ Add Bot Instance</button>
-                    </div>
+                </div>
 
-                    <!-- Active Bot Instances -->
-                    <div style="border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 1rem; margin-top: 0.5rem;">
-                        <h3 style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary); margin: 0 0 0.5rem 0;">🤖 Active Bot Instances (Multi-Month Grid)</h3>
-                        <div class="table-container" style="max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px; margin-bottom: 1rem;">
-                            <table class="history-table" style="width: 100%; border-collapse: collapse;">
-                                <thead>
-                                    <tr style="background-color: rgba(255,255,255,0.03);">
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary);">Month Pair</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 100px;">Direction</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 80px;">Entry Diff</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 70px;">Step</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 70px;">Gap</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 50px;">Qty</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 85px;">Mode</th>
-                                        <th style="padding: 0.5rem; text-align: center; font-size: 0.72rem; color: var(--text-secondary); width: 80px;">Status</th>
-                                        <th style="padding: 0.5rem; text-align: right; font-size: 0.72rem; color: var(--text-secondary); width: 80px; padding-right: 1.5rem;">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="ta-configs-body">
-                                    <tr>
-                                        <td colspan="9" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No bot instances configured. Set parameters above and click "Add Bot Instance".</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                <!-- PANE 3: Trade Automation (Grid Arbitrage Bot) -->
+                <div id="left-pane-grid" class="left-pane" data-tab="automation" style="display: none;">
+                    <div class="control-card month-master-panel collapsible-card" id="card-trade-automation" style="width: 100%; border-top: 3px solid #3b82f6; padding: 1.1rem;">
+                        <div class="card-header-toggle" onclick="toggleCard('card-trade-automation')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <h2 style="margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--text-primary); border-bottom: none; padding-bottom: 0;">🤖 Trade Automation (Grid Bot)</h2>
+                                <span style="background: rgba(59, 130, 246, 0.15); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.3); font-size: 0.65rem; font-weight: 700; padding: 0.12rem 0.45rem; border-radius: 4px;">GRID</span>
+                            </div>
+                            <span class="toggle-arrow" style="display: inline-block; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s; transform: rotate(180deg);">▼</span>
                         </div>
-                    </div>
+                        <div class="card-content" style="display: flex; margin-top: 0.85rem; flex-direction: column; gap: 0.85rem;">
+                            <!-- Strategy Parameters Input Form -->
+                            <div class="configs-inputs-grid" style="grid-template-columns: repeat(2, 1fr); gap: 0.65rem;">
+                                <div class="config-item">
+                                    <label class="rule-label">Select Month Pair</label>
+                                    <select id="ta-select-month" class="rule-input font-mono" style="padding: 0.35rem 0.5rem; cursor: pointer; border-radius: 6px; background: white; border: 1px solid var(--border-color); color: #1e293b; font-weight: 600; width: 100%; box-sizing: border-box;">
+                                        <option value="-1">-- Select Month --</option>
+                                    </select>
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Strategy Direction</label>
+                                    <select id="ta-select-direction" class="rule-input font-mono" style="padding: 0.35rem 0.5rem; cursor: pointer; border-radius: 6px; background: white; border: 1px solid var(--border-color); color: #1e293b; font-weight: 600; width: 100%; box-sizing: border-box;">
+                                        <option value="Expansion">Spread Expansion</option>
+                                        <option value="Contraction">Spread Contraction</option>
+                                    </select>
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Entry Diff Threshold</label>
+                                    <input type="number" id="ta-input-entry-diff" class="rule-input font-mono" value="500" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Averaging Step Size</label>
+                                    <input type="number" id="ta-input-averaging-step" class="rule-input font-mono" value="50" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Exit Profit Gap</label>
+                                    <input type="number" id="ta-input-exit-gap" class="rule-input font-mono" value="100" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Trade Quantity (Lots)</label>
+                                    <input type="number" id="ta-input-quantity" class="rule-input font-mono" value="1" min="1" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Max Orders Limit</label>
+                                    <input type="number" id="ta-input-max-orders" class="rule-input font-mono" value="5" min="1" max="50" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                                <div class="config-item checkbox-input-group" style="display: flex; gap: 0.5rem; align-items: center; margin-top: 1rem;">
+                                    <div class="toggle-group" style="display: flex; align-items: center; gap: 0.5rem;">
+                                        <span class="rule-label" style="margin-bottom: 0;">Paper Mode</span>
+                                        <label class="switch">
+                                            <input type="checkbox" id="ta-checkbox-paper-mode" checked>
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <button id="ta-add-config-btn" class="update-button" style="width: 100%; padding: 0.5rem 1rem; display: flex; align-items: center; justify-content: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 700; border-radius: 6px;">➕ Add Bot Instance (Grid)</button>
 
-                    <!-- Trades Table -->
-                    <div style="border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 1rem; margin-top: 0.5rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
-                            <h3 style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary); margin: 0;">📋 Active & Closed Automation Trades</h3>
-                            <button id="ta-export-btn" class="metallic-button" style="padding: 0.25rem 0.75rem; font-size: 0.72rem; min-height: unset; margin: 0; background: rgba(255,255,255,0.03); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">Export Trade Log (CSV)</button>
-                        </div>
-                        <div class="table-container" style="max-height: 250px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px;">
-                            <table class="history-table" style="width: 100%; border-collapse: collapse;">
-                                <thead>
-                                    <tr style="background-color: rgba(255,255,255,0.03);">
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 45px;">ID</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 85px;">Time</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 170px;">Symbols</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 80px;">Direction</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 50px;">Qty</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 140px;">Entry / Exit Spread</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 80px;">Status</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 280px;">Execution Prices</th>
-                                        <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 130px;">P&L (Net)</th>
-                                        <th style="padding: 0.5rem; text-align: right; font-size: 0.72rem; color: var(--text-secondary); width: 90px; padding-right: 1.5rem;">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="ta-trades-body">
-                                    <tr>
-                                        <td colspan="10" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No automated trades recorded. Select a month and enable automation.</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                            <!-- Active Bot Instances Table -->
+                            <div style="border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 0.75rem; margin-top: 0.25rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+                                    <h3 style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary); margin: 0;">🤖 Configured Grid Instances</h3>
+                                </div>
+                                <div id="ta-configs-body" style="max-height: 220px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 0.45rem; padding: 0.25rem 0;">
+                                    <div class="empty-table" style="text-align: center; padding: 1.25rem 0.5rem; color: var(--text-muted); font-size: 0.74rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px;">No bot instances configured. Set parameters above and click "Add Bot Instance".</div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </section>
 
-        <!-- Month Master Section -->
-        <section class="month-master-section" style="margin-bottom: 1.25rem; width: 100%;">
-            <div class="control-card month-master-panel collapsible-card" id="card-month-master" style="width: 100%;">
-                <div class="card-header-toggle" onclick="toggleCard('card-month-master')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
-                    <h2 style="margin: 0; font-size: 0.88rem; font-weight: 600; color: var(--text-primary); border-bottom: none; padding-bottom: 0;">📅 Month Master Mapping Manager</h2>
-                    <span class="toggle-arrow" style="display: inline-block; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s;">▼</span>
-                </div>
-                <div class="card-content" style="display: none; margin-top: 1rem; flex-direction: column; gap: 1rem;">
-                    <!-- Form to Add Mapping -->
-                    <div class="configs-inputs-grid" style="grid-template-columns: repeat(4, 1fr); gap: 0.75rem;">
-                        <div class="config-item">
-                            <label class="rule-label">Leg 1 (Petal) Symbol</label>
-                            <input type="text" id="mm-petal-symbol" class="rule-input font-mono" placeholder="e.g. GOLDPETAL31JUL26FUT">
+                <!-- PANE 4: Manual BOT (Auto-Slicer with 10s Cooldown) -->
+                <div id="left-pane-slicer" class="left-pane" data-tab="automation" style="display: none;">
+                    <div class="control-card collapsible-card" id="card-manual-bot" style="width: 100%; border-top: 3px solid #10b981; padding: 1.1rem;">
+                        <div class="card-header-toggle" onclick="toggleCard('card-manual-bot')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <h2 style="margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--text-primary); border-bottom: none; padding-bottom: 0;">⏱️ Manual BOT (Auto-Slicer)</h2>
+                                <span id="manual-bot-active-badge" style="font-size: 0.65rem; padding: 0.12rem 0.45rem; border-radius: 4px; background: rgba(148,163,184,0.15); color: #94a3b8; font-weight: 700;">IDLE</span>
+                            </div>
+                            <span class="toggle-arrow" style="display: inline-block; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s; transform: rotate(180deg);">▼</span>
                         </div>
-                        <div class="config-item">
-                            <label class="rule-label">Leg 1 (Petal) Token</label>
-                            <input type="text" id="mm-petal-token" class="rule-input font-mono" placeholder="e.g. 250000">
-                        </div>
-                        <div class="config-item">
-                            <label class="rule-label">Leg 2 (Mini) Symbol</label>
-                            <input type="text" id="mm-mini-symbol" class="rule-input font-mono" placeholder="e.g. GOLDM05AUG26FUT">
-                        </div>
-                        <div class="config-item">
-                            <label class="rule-label">Leg 2 (Mini) Token</label>
-                            <input type="text" id="mm-mini-token" class="rule-input font-mono" placeholder="e.g. 250001">
-                        </div>
-                    </div>
-                    <div style="display: flex; justify-content: flex-end;">
-                        <button id="add-mm-mapping-btn" class="update-button" style="width: auto; padding: 0.4rem 1.25rem;">Add Mapping</button>
-                    </div>
-                    <!-- Table of current mappings -->
-                    <div class="table-container" style="max-height: 200px; overflow-y: auto; margin-top: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px;">
-                        <table class="history-table" style="width: 100%; border-collapse: collapse;">
-                            <thead>
-                                <tr style="background-color: rgba(255,255,255,0.03);">
-                                    <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary);">Leg 1 Symbol</th>
-                                    <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary);">Leg 1 Token</th>
-                                    <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary);">Leg 2 Symbol</th>
-                                    <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary);">Leg 2 Token</th>
-                                    <th style="padding: 0.5rem; text-align: right; font-size: 0.72rem; color: var(--text-secondary); width: 80px;">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody id="month-master-table-body">
-                                <tr>
-                                    <td colspan="5" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No month mappings configured. Add one above.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </section>
+                        <div class="card-content" style="display: flex; margin-top: 0.85rem; flex-direction: column; gap: 0.85rem;">
+                            <!-- Live Status Banner -->
+                            <input type="hidden" id="mbot-edit-id" value="">
+                            <div id="manual-bot-status-banner" style="padding: 0.55rem 0.8rem; border-radius: 6px; background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.2); font-size: 0.74rem; color: var(--text-primary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem;">
+                                <div><strong>Status:</strong> <span id="manual-bot-status-text" class="font-mono">Idle - Bot not running.</span></div>
+                                <div style="flex: 1 1 100%; max-width: 100%; margin-top: 0.15rem; font-size: 0.7rem; color: #fbbf24;">
+                                    <strong>Reason:</strong> <span id="manual-bot-why-waiting" class="font-mono" style="color: #fde68a;">Bot not started</span>
+                                </div>
+                                <div><strong>Progress:</strong> <span id="manual-bot-progress-text" class="font-mono" style="color: #60a5fa; font-weight: 700;">0 / 5 Orders</span></div>
+                            </div>
 
-        <!-- Section 3: Bottom Data Board (History only Export, Terminal collapsible) -->
-        <section class="data-board">
-            <!-- Left Side: Trade History (Only Export, hidden table) -->
-            <div class="data-card trade-history-panel" style="height: fit-content; padding-bottom: 0.25rem;">
-                <div class="panel-header" style="border-bottom: none;">
-                    <h2>Trade History</h2>
-                    <div style="display: flex; gap: 0.5rem;">
-                        <button id="export-depth-spread-btn" class="csv-export-button" style="background-color: var(--accent-light, #3b82f6); color: white;">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                            Depth Spread History
+                            <!-- Config Grid in 2 Columns -->
+                            <div class="configs-inputs-grid" style="grid-template-columns: repeat(2, 1fr); gap: 0.65rem;">
+                                <div class="config-item">
+                                    <label class="rule-label">Select Month Pair</label>
+                                    <select id="mbot-select-pair" class="rule-input font-mono" style="padding: 0.35rem 0.5rem; cursor: pointer; border-radius: 6px; background: white; border: 1px solid var(--border-color); color: #1e293b; font-weight: 600; width: 100%; box-sizing: border-box;">
+                                        <option value="">-- Active Primary Pair --</option>
+                                    </select>
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Strategy Direction</label>
+                                    <select id="mbot-select-direction" class="rule-input font-mono" style="padding: 0.35rem 0.5rem; cursor: pointer; border-radius: 6px; background: white; border: 1px solid var(--border-color); color: #1e293b; font-weight: 600; width: 100%; box-sizing: border-box;">
+                                        <option value="Expansion">Spread Expansion</option>
+                                        <option value="Contraction">Spread Contraction</option>
+                                    </select>
+                                </div>
+                                <div class="config-item">
+                                    <label for="mbot-trigger-diff" class="rule-label">Trigger Target</label>
+                                    <input type="number" id="mbot-trigger-diff" class="rule-input font-mono" value="1400" step="any" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                                <div class="config-item">
+                                    <label for="mbot-diff-gap" class="rule-label">Diff Gap Window</label>
+                                    <input type="number" id="mbot-diff-gap" class="rule-input font-mono" value="20" step="any" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                                <div class="config-item">
+                                    <label for="mbot-total-orders" class="rule-label">Total Orders</label>
+                                    <input type="number" id="mbot-total-orders" class="rule-input font-mono" value="5" min="1" max="50" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                                <div class="config-item">
+                                    <label for="mbot-lots-per-order" class="rule-label">Lots Per Order</label>
+                                    <input type="number" id="mbot-lots-per-order" class="rule-input font-mono" value="1" min="1" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.88rem;">
+                                </div>
+                            </div>
+
+                            <!-- Actions -->
+                            <div style="display: flex; gap: 0.6rem; justify-content: flex-end; align-items: center; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 0.65rem;">
+                                <button id="mbot-cancel-edit-btn" class="metallic-button" style="padding: 0.4rem 0.85rem; font-size: 0.74rem; background: rgba(148,163,184,0.15); color: #94a3b8; display: none;">✖ Cancel</button>
+                                <button id="mbot-stop-all-btn" class="metallic-button" style="padding: 0.4rem 1rem; font-size: 0.76rem; font-weight: 700; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); border-radius: 6px;">🛑 Stop All</button>
+                                <button id="mbot-start-btn" class="update-button" style="width: auto; padding: 0.4rem 1.35rem; font-size: 0.76rem; font-weight: 700; background: #10b981; border-radius: 6px;">🚀 Start Task</button>
+                            </div>
+
+                            <!-- Multi-Pair Bot Tasks Section -->
+                            <div style="margin-top: 0.35rem; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 0.65rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+                                    <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem;">
+                                        <span>⚡</span> Configured Bot Tasks
+                                    </span>
+                                    <span id="mbot-tasks-badge" style="font-size: 0.65rem; padding: 0.1rem 0.4rem; border-radius: 4px; background: rgba(16,185,129,0.15); color: #34d399; font-weight: 600;">0 Tasks</span>
+                                </div>
+                                <div id="mbot-tasks-body" style="max-height: 200px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 0.45rem; padding: 0.25rem 0;">
+                                    <div class="empty-table" style="text-align: center; padding: 1.25rem 0.5rem; color: var(--text-muted); font-size: 0.73rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px;">No bot tasks added yet. Configure above and click "Start / Add Bot Task".</div>
+                                </div>
+                            </div>
+
+                            <!-- Manual BOT Executed Trades Window (Zero-Scroll Card Feed) -->
+                            <div style="margin-top: 0.35rem; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 0.65rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+                                    <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem;">
+                                        <span>📋</span> Bot Executed Orders
+                                    </span>
+                                    <span id="mbot-orders-badge" style="font-size: 0.65rem; padding: 0.1rem 0.4rem; border-radius: 4px; background: rgba(59,130,246,0.1); color: #60a5fa; font-weight: 600;">0 Orders</span>
+                                </div>
+                                <div id="mbot-trades-body" style="max-height: 220px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 0.45rem; padding: 0.25rem 0;">
+                                    <div class="empty-table" style="text-align: center; padding: 1.25rem 0.5rem; color: var(--text-muted); font-size: 0.73rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px;">No bot orders executed yet.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- =========================================================================
+                 MIDDLE COLUMN: Live Market Rates & All Trades (Alag-Alag)
+                 ========================================================================= -->
+            <main class="workstation-col workstation-col-middle" id="workstation-col-middle">
+                <div class="workstation-col-header col-trades" id="middle-col-header">
+                    <div style="display: flex; align-items: center; gap: 0.6rem;">
+                        <button type="button" id="btn-expand-left" class="dock-quick-expand-btn expand-left-btn" onclick="toggleLeftCol()" style="display: none;" title="Open Bot Studio (Left Column)">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            <span>🤖 Show Bots Pad</span>
                         </button>
-                        <button id="export-csv-btn" class="csv-export-button">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                            Export CSV
-                        </button>
+                        <span class="col-title">📊 <span>Live Market &amp; Separate Trades</span></span>
+                        <span class="col-badge">Positions &amp; Spreads</span>
                     </div>
-                </div>
-                <div class="table-container" style="display: none;">
-                    <table class="history-table">
-                        <thead>
-                            <tr>
-                                <th style="width: 50px;">ID</th>
-                                <th style="width: 130px;">Date & Time</th>
-                                <th style="width: 110px;">Setup & Status</th>
-                                <th>Execution Prices (Petal / Mini)</th>
-                                <th>Spreads & Slippage</th>
-                                <th style="text-align: right; padding-right: 1.5rem; width: 150px;">Net P&L</th>
-                                <th>Details</th>
-                            </tr>
-                        </thead>
-                        <tbody id="history-body">
-                            <tr>
-                                <td colspan="10" class="empty-table">No completed or cancelled trades yet.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Right Side: Log Console Terminal (Collapsible) -->
-            <div class="data-card logs-panel collapsible-card" id="card-logs" style="height: fit-content;">
-                <div class="panel-header-toggle" onclick="toggleCard('card-logs')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; padding: 0.65rem 1rem; background-color: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border-color);">
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <h2>Execution Terminal</h2>
-                        <div class="terminal-dots">
-                            <span class="dot-red"></span>
-                            <span class="dot-yellow"></span>
-                            <span class="dot-green"></span>
+                        <button type="button" id="btn-expand-right" class="dock-quick-expand-btn expand-right-btn" onclick="toggleRightCol()" style="display: none;" title="Open Settings &amp; Tools Dock (Right Column)">
+                            <span>⚙️ Show Settings</span>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Top Workflow Flow Tracker banner -->
+                <div id="top-workflow-banner" class="workflow-banner" data-tab="spreads">
+                    <div class="workflow-flow-top">
+                        <div class="wf-step active" id="wf-step-scan">
+                            <span class="wf-dot"></span>
+                            <span class="wf-label">1. Scanning Spread</span>
+                        </div>
+                        <div class="wf-arrow">➔</div>
+                        <div class="wf-step" id="wf-step-liquidity">
+                            <span class="wf-dot"></span>
+                            <span class="wf-label">2. Depth Check</span>
+                        </div>
+                        <div class="wf-arrow">➔</div>
+                        <div class="wf-step" id="wf-step-order1">
+                            <span class="wf-dot"></span>
+                            <span class="wf-label">3. Order Leg 1</span>
+                        </div>
+                        <div class="wf-arrow">➔</div>
+                        <div class="wf-step" id="wf-step-order2">
+                            <span class="wf-dot"></span>
+                            <span class="wf-label">4. Order Leg 2</span>
+                        </div>
+                        <div class="wf-arrow">➔</div>
+                        <div class="wf-step" id="wf-step-position">
+                            <span class="wf-dot"></span>
+                            <span class="wf-label">5. Holding Position</span>
                         </div>
                     </div>
-                    <span class="toggle-arrow" style="display: inline-block; font-size: 0.75rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s;">▼</span>
                 </div>
-                <div class="card-content" style="display: none;">
-                    <div id="logs-container" class="console-body" style="border-top: none; border-radius: 0;">
-                        <div class="log-line system-msg">[SYSTEM] Initializing Quant Station...</div>
+
+                <!-- Live Market Rates & Spread Grid -->
+                <section class="stats-grid" data-tab="spreads">
+                    <!-- Hero Card: Current Live Spread -->
+                    <div class="metric-card" id="card-spread">
+                        <div class="metric-header">
+                            <span class="symbol-name">LIVE SPREAD</span>
+                            <div class="tooltip-container">
+                                <span>ⓘ</span>
+                                <span class="tooltip-text">Difference between Gold Petal LTP and Gold Mini LTP. Spread = Petal Price - Mini Price.</span>
+                            </div>
+                            <span class="asset-type">Petal - Mini</span>
+                        </div>
+                        <div class="metric-body">
+                            <span id="current-spread" class="price-value">0.00</span>
+                            <span class="currency">Diff</span>
+                        </div>
+                        <div class="depth-spreads-subpanel" style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.72rem; margin-top: 0.4rem; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 0.45rem; width: 100%;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <span style="color: var(--text-secondary);">Depth Buy Diff (Buy P / Sell M):</span>
+                                <strong id="depth-buy-spread" class="font-mono" style="color: var(--accent-green);">0.00</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <span style="color: var(--text-secondary);">Depth Sell Diff (Sell P / Buy M):</span>
+                                <strong id="depth-sell-spread" class="font-mono" style="color: var(--accent-red);">0.00</strong>
+                            </div>
+                        </div>
+                        <!-- Visual Spread Gauge -->
+                        <div style="margin: 0.35rem 0; width: 100%;">
+                            <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--text-secondary); margin-bottom: 0.15rem;">
+                                <span>Entry (<span id="gauge-entry-label">850</span>)</span>
+                                <span id="gauge-percent">0%</span>
+                                <span>Target (<span id="gauge-target-label">1050</span>)</span>
+                            </div>
+                            <div style="width: 100%; height: 6px; background-color: #E2E8F0; border-radius: 3px; overflow: hidden; position: relative;">
+                                <div id="spread-gauge-bar" style="width: 0%; height: 100%; background-color: var(--accent-blue); transition: width 0.25s ease, background-color 0.25s ease;"></div>
+                            </div>
+                        </div>
+                        <div class="metric-footer">
+                            <span class="footer-label" id="spread-entry-info">Entry Spread: --</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 1: Gold Petal -->
+                    <div class="metric-card double-card" id="card-petal">
+                        <div class="metric-header">
+                            <span class="symbol-name" id="petal-symbol-name">GOLD_PETAL</span>
+                            <div class="tooltip-container">
+                                <span>ⓘ</span>
+                                <span class="tooltip-text">Gold Petal contract on MCX. Price is per 10 grams (Multiplier = 10x).</span>
+                            </div>
+                            <span class="asset-type">10x Mult</span>
+                        </div>
+                        <div class="metric-body">
+                            <span id="petal-ltp" class="price-value">0.00</span>
+                            <span class="currency">INR</span>
+                        </div>
+                        <!-- 5-Level Market Depth Table -->
+                        <div class="orderbook-widget">
+                            <div class="ob-header">
+                                <span class="ob-hdr-item">Qty</span>
+                                <span class="ob-hdr-item">Ord</span>
+                                <span class="ob-hdr-item text-green">Bid</span>
+                                <span class="ob-hdr-item text-red">Ask</span>
+                                <span class="ob-hdr-item">Ord</span>
+                                <span class="ob-hdr-item">Qty</span>
+                            </div>
+                            <div class="ob-rows" id="petal-ob-rows">
+                                <div class="ob-row-placeholder">Loading depth data...</div>
+                            </div>
+                        </div>
+                        <div class="metric-footer" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                            <span class="footer-label" id="petal-entry-info">Entry: --</span>
+                            <div class="depth-container">
+                                <div class="depth-bar-wrapper">
+                                    <div id="petal-depth-bid" class="depth-bid" style="width: 50%;"></div>
+                                    <div id="petal-depth-ask" class="depth-ask" style="width: 50%;"></div>
+                                </div>
+                                <div class="depth-details">
+                                    <span class="depth-buyer-lbl">B: <strong id="petal-buy-qty" class="font-mono">--</strong></span>
+                                    <span class="depth-pct-badge" id="petal-depth-ratio">50% / 50%</span>
+                                    <span class="depth-seller-lbl">S: <strong id="petal-sell-qty" class="font-mono">--</strong></span>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.65rem; color: var(--text-secondary); display: flex; justify-content: space-between; margin-top: 0.15rem;">
+                                <span>Total Volume:</span>
+                                <span id="petal-volume" class="font-mono" style="font-weight: 600;">--</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Gold Mini -->
+                    <div class="metric-card double-card" id="card-mini">
+                        <div class="metric-header">
+                            <span class="symbol-name" id="mini-symbol-name">GOLD_MINI</span>
+                            <div class="tooltip-container">
+                                <span>ⓘ</span>
+                                <span class="tooltip-text">Gold Mini contract on MCX. Price is per 10 grams (Multiplier = 1x).</span>
+                            </div>
+                            <span class="asset-type">1x Mult</span>
+                        </div>
+                        <div class="metric-body">
+                            <span id="mini-ltp" class="price-value">0.00</span>
+                            <span class="currency">INR</span>
+                        </div>
+                        <!-- 5-Level Market Depth Table -->
+                        <div class="orderbook-widget">
+                            <div class="ob-header">
+                                <span class="ob-hdr-item">Qty</span>
+                                <span class="ob-hdr-item">Ord</span>
+                                <span class="ob-hdr-item text-green">Bid</span>
+                                <span class="ob-hdr-item text-red">Ask</span>
+                                <span class="ob-hdr-item">Ord</span>
+                                <span class="ob-hdr-item">Qty</span>
+                            </div>
+                            <div class="ob-rows" id="mini-ob-rows">
+                                <div class="ob-row-placeholder">Loading depth data...</div>
+                            </div>
+                        </div>
+                        <div class="metric-footer" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                            <span class="footer-label" id="mini-entry-info">Entry: --</span>
+                            <div class="depth-container">
+                                <div class="depth-bar-wrapper">
+                                    <div id="mini-depth-bid" class="depth-bid" style="width: 50%;"></div>
+                                    <div id="mini-depth-ask" class="depth-ask" style="width: 50%;"></div>
+                                </div>
+                                <div class="depth-details">
+                                    <span class="depth-buyer-lbl">B: <strong id="mini-buy-qty" class="font-mono">--</strong></span>
+                                    <span class="depth-pct-badge" id="mini-depth-ratio">50% / 50%</span>
+                                    <span class="depth-seller-lbl">S: <strong id="mini-sell-qty" class="font-mono">--</strong></span>
+                                </div>
+                            </div>
+                            <div style="font-size: 0.65rem; color: var(--text-secondary); display: flex; justify-content: space-between; margin-top: 0.15rem;">
+                                <span>Total Volume:</span>
+                                <span id="mini-volume" class="font-mono" style="font-weight: 600;">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Month Master Live Spread Section -->
+                <section id="month-master-live-section" data-tab="spreads" style="display: none; margin-bottom: 0.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+                        <h3 style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 0.4rem;">
+                            📊 Month Master Live Spreads
+                        </h3>
+                        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                            <select id="live-spread-category" class="rule-input font-mono" style="padding: 0.25rem 0.5rem; font-size: 0.75rem; border-radius: 6px; border: 1px solid var(--border-color); cursor: pointer; background: white; font-weight: 600;">
+                                <option value="ALL">All Spreads</option>
+                                <option value="PETAL">Petal with Mini</option>
+                                <option value="GUINEA">Guinea with Mini</option>
+                                <option value="GOLD">GoldTen with Mini</option>
+                            </select>
+                            <button id="export-month-master-csv-btn" class="csv-export-button" style="padding: 0.25rem 0.65rem; font-size: 0.72rem; min-height: unset; margin: 0; background: var(--accent-light, #3b82f6); color: white; display: flex; align-items: center; gap: 0.35rem; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                Export Daily Spreads (CSV)
+                            </button>
+                        </div>
+                    </div>
+                    <div id="month-master-live-cards" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem;">
+                        <!-- Dynamic cards will be generated here -->
+                    </div>
+                </section>
+
+                <!-- ==========================================
+                     TRADE TABLE 1: Active & Pending Manual Trades
+                     ========================================== -->
+                <section class="manual-trades-section" data-tab="trades" style="width: 100%;">
+                    <div class="data-card manual-trades-panel" id="card-manual-trades" style="width: 100%;">
+                        <div class="panel-header" id="manual-panel-hdr"
+                            onclick="(function(){
+                                var body = document.getElementById('manual-panel-body');
+                                var arrow = document.getElementById('manual-panel-arrow');
+                                var open = body.style.display !== 'none';
+                                body.style.display = open ? 'none' : 'block';
+                                arrow.style.transform = open ? 'rotate(0deg)' : 'rotate(180deg)';
+                            })()"
+                            style="cursor: pointer; user-select: none;">
+                            <h2>📋 Active &amp; Pending Manual Trades</h2>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <button id="clear-manual-inactive-btn" class="csv-export-button" onclick="event.stopPropagation(); window.clearAllInactiveManualTrades();" style="border-color: rgba(239, 68, 68, 0.35); color: #f87171; background: rgba(239, 68, 68, 0.08);" title="Clear all Cancelled, Failed, and Closed orders">
+                                    🗑️ Clear Inactive
+                                </button>
+                                <button id="export-manual-csv-btn" class="csv-export-button desktop-only" onclick="event.stopPropagation()">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                    Export CSV
+                                </button>
+                                <span id="manual-panel-arrow" class="mobile-only" style="font-size: 0.75rem; color: var(--text-muted); transition: transform 0.25s; display: inline-block; transform: rotate(180deg);">▼</span>
+                            </div>
+                        </div>
+                        <div id="manual-panel-body">
+                            <div id="manual-trades-summary" class="mobile-only trades-summary-banner"></div>
+                            <div class="table-container">
+                                <table class="history-table">
+                                    <thead>
+                                        <tr>
+                                            <th style="padding: 0.5rem; text-align: left; width: 45px;">ID</th>
+                                            <th style="padding: 0.5rem; text-align: left; width: 75px;">Time</th>
+                                            <th style="padding: 0.5rem; text-align: left;">Symbols (Leg 1 / Leg 2)</th>
+                                            <th style="padding: 0.5rem; text-align: left; width: 80px;">Direction</th>
+                                            <th style="padding: 0.5rem; text-align: left; width: 45px;">Qty</th>
+                                            <th style="padding: 0.5rem; text-align: left; width: 95px;">Trigger Diff</th>
+                                            <th style="padding: 0.5rem; text-align: left; width: 75px;">Status</th>
+                                            <th style="padding: 0.5rem; text-align: left;">Entry Prices (P / M)</th>
+                                            <th style="padding: 0.5rem; text-align: left; width: 105px;">Entry / Exit Time</th>
+                                            <th style="text-align: right; padding-right: 1rem; width: 75px;">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="manual-trades-body">
+                                        <tr>
+                                            <td colspan="10" class="empty-table">No active or pending manual trades.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==========================================
+                     TRADE TABLE 2: Active & Closed Automation Trades (Grid)
+                     ========================================== -->
+                <section class="automation-trades-section" data-tab="trades" style="width: 100%;">
+                    <div class="data-card automation-trades-panel" id="card-automation-trades" style="width: 100%;">
+                        <div class="panel-header" id="ta-panel-hdr"
+                            onclick="(function(){
+                                var body = document.getElementById('ta-panel-body');
+                                var arrow = document.getElementById('ta-panel-arrow');
+                                var open = body.style.display !== 'none';
+                                body.style.display = open ? 'none' : 'block';
+                                arrow.style.transform = open ? 'rotate(0deg)' : 'rotate(180deg)';
+                            })()"
+                            style="cursor: pointer; user-select: none; padding-bottom: 0.65rem;">
+                            <h2>⚡ Active &amp; Closed Automation Trades (Grid)</h2>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <div class="desktop-only" style="display: flex; gap: 0.5rem; align-items: center;">
+                                    <button id="ta-clear-all-trades-btn" class="metallic-button" onclick="event.stopPropagation()" style="padding: 0.25rem 0.75rem; font-size: 0.72rem; min-height: unset; margin: 0; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 4px; cursor: pointer; font-weight: 600;">🗑️ Clear All TA Orders</button>
+                                    <button id="ta-export-btn" class="metallic-button" onclick="event.stopPropagation()" style="padding: 0.25rem 0.75rem; font-size: 0.72rem; min-height: unset; margin: 0; background: rgba(255,255,255,0.03); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">Export Trade Log (CSV)</button>
+                                </div>
+                                <div class="mobile-only" style="display: flex; gap: 0.4rem; align-items: center;">
+                                    <button id="ta-clear-all-trades-btn-m" class="metallic-button" onclick="event.stopPropagation(); document.getElementById('ta-clear-all-trades-btn').click()" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 4px; cursor: pointer; font-weight: 600;">🗑️</button>
+                                    <button id="ta-export-btn-m" class="metallic-button" onclick="event.stopPropagation(); document.getElementById('ta-export-btn').click()" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0; background: rgba(255,255,255,0.03); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;">📥</button>
+                                    <span id="ta-panel-arrow" style="font-size: 0.75rem; color: var(--text-muted); transition: transform 0.25s; display: inline-block; transform: rotate(180deg);">▼</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="ta-panel-body">
+                            <div id="ta-trades-summary" class="mobile-only trades-summary-banner"></div>
+                            <div class="table-container" style="max-height: 280px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px;">
+                                <table class="history-table" style="width: 100%; border-collapse: collapse;">
+                                    <thead>
+                                        <tr style="background-color: rgba(255,255,255,0.03);">
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 45px;">ID</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 75px;">Time</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary);">Symbols</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 80px;">Direction</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 45px;">Qty</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 110px;">Entry / Exit Spread</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 75px;">Status</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary);">Execution Prices</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 110px;">Entry / Exit Time</th>
+                                            <th style="padding: 0.5rem; text-align: right; font-size: 0.72rem; color: var(--text-secondary); width: 80px; padding-right: 1rem;">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ta-trades-body">
+                                        <tr>
+                                            <td colspan="10" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No automated trades recorded. Select a month and enable automation.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==========================================
+                     TRADE TABLE 3: Active & Closed Trades (Automation with Lots)
+                     ========================================== -->
+                <section class="automation-trades-section" data-tab="trades" style="width: 100%;">
+                    <div class="data-card automation-trades-panel" id="card-automation-lots-trades" style="width: 100%; border-top: 3px solid #f59e0b;">
+                        <div class="panel-header" id="ta-lots-panel-hdr"
+                            onclick="(function(){
+                                var body = document.getElementById('ta-lots-panel-body');
+                                var arrow = document.getElementById('ta-lots-panel-arrow');
+                                var open = body.style.display !== 'none';
+                                body.style.display = open ? 'none' : 'block';
+                                arrow.style.transform = open ? 'rotate(0deg)' : 'rotate(180deg)';
+                            })()"
+                            style="cursor: pointer; user-select: none; padding-bottom: 0.65rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <h2>🎯 Active &amp; Closed Trades (Automation with Lots)</h2>
+                                <span style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.45rem; border-radius: 4px;">LOTS</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <div class="desktop-only" style="display: flex; gap: 0.5rem; align-items: center;">
+                                    <button id="ta-lots-clear-all-trades-btn" class="metallic-button" onclick="event.stopPropagation()" style="padding: 0.25rem 0.75rem; font-size: 0.72rem; min-height: unset; margin: 0; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 4px; cursor: pointer; font-weight: 600;">🗑️ Clear All TA Lots Orders</button>
+                                </div>
+                                <div class="mobile-only" style="display: flex; gap: 0.4rem; align-items: center;">
+                                    <button id="ta-lots-clear-all-trades-btn-m" class="metallic-button" onclick="event.stopPropagation(); document.getElementById('ta-lots-clear-all-trades-btn').click()" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 4px; cursor: pointer; font-weight: 600;">🗑️</button>
+                                    <span id="ta-lots-panel-arrow" style="font-size: 0.75rem; color: var(--text-muted); transition: transform 0.25s; display: inline-block; transform: rotate(180deg);">▼</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="ta-lots-panel-body">
+                            <div class="table-container" style="max-height: 280px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px;">
+                                <table class="history-table" style="width: 100%; border-collapse: collapse;">
+                                    <thead>
+                                        <tr style="background-color: rgba(255,255,255,0.03);">
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 45px;">ID</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 75px;">Time</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary);">Symbols</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 80px;">Direction</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 80px;">Order / Lot</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 110px;">Entry / Exit Spread</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 75px;">Status</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary);">Execution Prices</th>
+                                            <th style="padding: 0.5rem; text-align: left; font-size: 0.72rem; color: var(--text-secondary); width: 110px;">Entry / Exit Time</th>
+                                            <th style="padding: 0.5rem; text-align: right; font-size: 0.72rem; color: var(--text-secondary); width: 80px; padding-right: 1rem;">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ta-lots-trades-body">
+                                        <tr>
+                                            <td colspan="10" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No automated lots trades recorded. Configure a lots bot instance above.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==========================================
+                     TRADE TABLE 4: Executed Slicer Bot Orders (Multi-Pair)
+                     ========================================== -->
+                <section class="automation-trades-section" data-tab="trades" style="width: 100%;">
+                    <div class="data-card automation-trades-panel" id="card-mbot-all-trades" style="width: 100%; border-top: 3px solid #0284c7;">
+                        <div class="panel-header" id="mbot-all-panel-hdr"
+                            onclick="(function(){
+                                var body = document.getElementById('mbot-all-panel-body');
+                                var arrow = document.getElementById('mbot-all-panel-arrow');
+                                var open = body.style.display !== 'none';
+                                body.style.display = open ? 'none' : 'block';
+                                arrow.style.transform = open ? 'rotate(0deg)' : 'rotate(180deg)';
+                            })()"
+                            style="cursor: pointer; user-select: none; padding-bottom: 0.65rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <h2>⏱️ Executed Slicer Bot Orders (Multi-Pair)</h2>
+                                <span id="mbot-all-trades-badge" style="background: rgba(2, 132, 199, 0.15); color: #0284c7; border: 1px solid rgba(2, 132, 199, 0.3); font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.45rem; border-radius: 4px;">0 ORDERS</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span id="mbot-all-panel-arrow" style="font-size: 0.75rem; color: var(--text-muted); transition: transform 0.25s; display: inline-block; transform: rotate(180deg);">▼</span>
+                            </div>
+                        </div>
+                        <div id="mbot-all-panel-body">
+                            <div class="table-container" style="max-height: 240px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px;">
+                                <table class="history-table" style="width: 100%; border-collapse: collapse;">
+                                    <thead>
+                                        <tr style="background-color: rgba(255,255,255,0.03);">
+                                            <th style="padding: 0.5rem; text-align: left; width: 45px;">#</th>
+                                            <th style="padding: 0.5rem; text-align: left; width: 85px;">Time</th>
+                                            <th style="padding: 0.5rem; text-align: left;">Pair</th>
+                                            <th style="padding: 0.5rem; text-align: left; width: 85px;">Direction</th>
+                                            <th style="padding: 0.5rem; text-align: left; width: 90px;">Target Diff</th>
+                                            <th style="padding: 0.5rem; text-align: left; width: 100px;">Filled Spread</th>
+                                            <th style="padding: 0.5rem; text-align: left;">Execution Prices (P / M)</th>
+                                            <th style="padding: 0.5rem; text-align: center; width: 90px;">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="mbot-trades-middle-body">
+                                        <tr>
+                                            <td colspan="8" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No bot orders executed yet.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+
+            <!-- =========================================================================
+                 RIGHT COLUMN (350px): Focused Settings, Master, Terminal & Reports
+                 ========================================================================= -->
+            <aside class="workstation-col workstation-col-right" id="workstation-col-right">
+                <div class="workstation-col-header col-settings">
+                    <button type="button" class="col-collapse-btn" onclick="toggleRightCol()" title="Collapse Right Dock (Focus Mode)">
+                        <span>Collapse</span>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                    <div style="display: flex; align-items: center; gap: 0.45rem;">
+                        <span class="col-title">⚙️ <span>Settings &amp; Tools Dock</span></span>
+                        <span class="col-badge">Dock</span>
                     </div>
                 </div>
-            </div>
-        </section>
+
+                <!-- Segmented Settings Tab Switcher -->
+                <div class="panel-tab-switcher">
+                    <button type="button" class="panel-tab-btn active" id="right-btn-broker" onclick="switchRightTab('broker')">
+                        <span>⚙️ Broker</span>
+                    </button>
+                    <button type="button" class="panel-tab-btn" id="right-btn-master" onclick="switchRightTab('master')">
+                        <span>📅 Master</span>
+                    </button>
+                    <button type="button" class="panel-tab-btn" id="right-btn-terminal" onclick="switchRightTab('terminal')">
+                        <span>💻 Terminal</span>
+                        <span class="terminal-dot-live"></span>
+                    </button>
+                    <button type="button" class="panel-tab-btn" id="right-btn-reports" onclick="switchRightTab('reports')">
+                        <span>📥 Reports</span>
+                    </button>
+                </div>
+
+                <!-- PANE 1: Broker & Account Details (Default) -->
+                <div id="right-pane-broker" class="right-pane" data-tab="settings">
+                    <div class="control-card configs-panel collapsible-card" id="card-configs" style="padding: 1.1rem;">
+                        <div class="card-header-toggle" onclick="toggleCard('card-configs')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+                            <h2 style="margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--text-primary); border-bottom: none; padding-bottom: 0;">Broker &amp; Credentials</h2>
+                            <span class="toggle-arrow" style="display: inline-block; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s; transform: rotate(180deg);">▼</span>
+                        </div>
+                        <div class="card-content" style="display: flex; margin-top: 0.85rem; flex-direction: column; gap: 0.85rem;">
+                            <div class="broker-configs-section">
+                                <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.65rem;">
+                                    <div style="display: flex; gap: 0.5rem; align-items: center; justify-content: space-between;">
+                                        <span class="rule-label" style="font-weight: 700; color: #1e293b; margin: 0;">Active Broker:</span>
+                                        <select id="select-broker" class="rule-input font-mono" style="padding: 0.3rem 0.5rem; width: 140px; font-weight: 600; cursor: pointer; border-radius: 6px;">
+                                            <option value="AngelOne">Angel One API</option>
+                                            <option value="Dhan">Dhan API</option>
+                                            <option value="Groww">Groww API</option>
+                                            <option value="Upstox">Upstox API</option>
+                                            <option value="Simulation">Simulation Mode</option>
+                                        </select>
+                                    </div>
+                                    <div style="display: flex; flex-direction: column; gap: 0.35rem;">
+                                        <span class="rule-label" style="font-weight: 700; color: #1e293b; margin: 0;">Quick Select Pair:</span>
+                                        <div style="display: flex; gap: 0.4rem;">
+                                            <select id="quick-select-category" class="rule-input font-mono" style="padding: 0.3rem 0.4rem; font-weight: 600; cursor: pointer; border-radius: 6px; border: 1px solid var(--border-color); background: white; width: 110px;">
+                                                <option value="ALL">All Types</option>
+                                                <option value="PETAL">Petal / Mini</option>
+                                                <option value="GUINEA">Guinea / Mini</option>
+                                                <option value="GOLD">Ten / Mini</option>
+                                            </select>
+                                            <select id="quick-select-month-pair" class="rule-input font-mono" style="flex: 1; padding: 0.3rem 0.4rem; font-weight: 600; cursor: pointer; border-radius: 6px; border: 1px solid var(--border-color); background: white;">
+                                                <option value="">-- Select Mapped Pair --</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Angel One Config Fields -->
+                                <div id="angelone-fields" class="configs-inputs-grid" style="grid-template-columns: repeat(2, 1fr); gap: 0.55rem; margin-bottom: 0.5rem;">
+                                    <div class="config-item">
+                                        <label for="input-angelone-client-id" class="rule-label">Client ID</label>
+                                        <input type="text" id="input-angelone-client-id" class="rule-input font-mono" placeholder="Client ID">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-angelone-password" class="rule-label">Password / PIN</label>
+                                        <input type="password" id="input-angelone-password" class="rule-input font-mono" placeholder="Password">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-angelone-totp" class="rule-label">TOTP Secret</label>
+                                        <input type="password" id="input-angelone-totp" class="rule-input font-mono" placeholder="TOTP Secret">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-angelone-api-key" class="rule-label">API Key</label>
+                                        <input type="text" id="input-angelone-api-key" class="rule-input font-mono" value="e72eCDuy" placeholder="API Key">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-angelone-petal-symbol" class="rule-label">Leg 1 Symbol</label>
+                                        <input type="text" id="input-angelone-petal-symbol" class="rule-input font-mono" value="GOLDPETAL26FEBFUT">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-angelone-petal-token" class="rule-label">Leg 1 Token</label>
+                                        <input type="text" id="input-angelone-petal-token" class="rule-input font-mono" value="250000">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-angelone-mini-symbol" class="rule-label">Leg 2 Symbol</label>
+                                        <input type="text" id="input-angelone-mini-symbol" class="rule-input font-mono" value="GOLDMINI26FEBFUT">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-angelone-mini-token" class="rule-label">Leg 2 Token</label>
+                                        <input type="text" id="input-angelone-mini-token" class="rule-input font-mono" value="250001">
+                                    </div>
+                                </div>
+
+                                <!-- Dhan Config Fields -->
+                                <div id="dhan-fields" class="configs-inputs-grid" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 0.55rem; margin-bottom: 0.5rem;">
+                                    <div class="config-item">
+                                        <label for="input-dhan-client-id" class="rule-label">Client ID</label>
+                                        <input type="text" id="input-dhan-client-id" class="rule-input font-mono" placeholder="Dhan Client ID">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-dhan-access-token" class="rule-label">Access Token</label>
+                                        <input type="password" id="input-dhan-access-token" class="rule-input font-mono" placeholder="Access Token">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-dhan-petal-symbol" class="rule-label">Leg 1 Symbol</label>
+                                        <input type="text" id="input-dhan-petal-symbol" class="rule-input font-mono" value="GOLDPETAL31AUG26FUT">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-dhan-petal-token" class="rule-label">Leg 1 Token</label>
+                                        <input type="text" id="input-dhan-petal-token" class="rule-input font-mono" placeholder="Leg 1 Token">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-dhan-mini-symbol" class="rule-label">Leg 2 Symbol</label>
+                                        <input type="text" id="input-dhan-mini-symbol" class="rule-input font-mono" value="GOLDM04SEP26FUT">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-dhan-mini-token" class="rule-label">Leg 2 Token</label>
+                                        <input type="text" id="input-dhan-mini-token" class="rule-input font-mono" placeholder="Leg 2 Token">
+                                    </div>
+                                </div>
+
+                                <!-- Groww Config Fields -->
+                                <div id="groww-fields" class="configs-inputs-grid" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 0.55rem; margin-bottom: 0.5rem;">
+                                    <div class="config-item">
+                                        <label for="input-groww-client-id" class="rule-label">Client ID</label>
+                                        <input type="text" id="input-groww-client-id" class="rule-input font-mono" placeholder="Groww Client ID">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-groww-api-key" class="rule-label">API Key</label>
+                                        <input type="text" id="input-groww-api-key" class="rule-input font-mono" placeholder="Groww API Key">
+                                    </div>
+                                    <div class="config-item" style="grid-column: 1 / -1;">
+                                        <label for="input-groww-secret" class="rule-label">API Secret / Token</label>
+                                        <input type="password" id="input-groww-secret" class="rule-input font-mono" placeholder="Secret Key / Token">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-groww-petal-symbol" class="rule-label">Leg 1 Symbol</label>
+                                        <input type="text" id="input-groww-petal-symbol" class="rule-input font-mono" value="GOLDPETAL31JUL26FUT">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-groww-mini-symbol" class="rule-label">Leg 2 Symbol</label>
+                                        <input type="text" id="input-groww-mini-symbol" class="rule-input font-mono" value="GOLDM05AUG26FUT">
+                                    </div>
+                                </div>
+                                
+                                <!-- Upstox Config Fields -->
+                                <div id="upstox-fields" class="configs-inputs-grid" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 0.55rem; margin-bottom: 0.5rem;">
+                                    <div class="config-item">
+                                        <label for="input-upstox-client-id" class="rule-label">Client ID</label>
+                                        <input type="text" id="input-upstox-client-id" class="rule-input font-mono" placeholder="Upstox API Key">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-upstox-secret" class="rule-label">Client Secret</label>
+                                        <input type="password" id="input-upstox-secret" class="rule-input font-mono" placeholder="Secret Key">
+                                    </div>
+                                    <div class="config-item" style="grid-column: 1 / -1;">
+                                        <label for="input-upstox-access-token" class="rule-label">Access Token</label>
+                                        <input type="password" id="input-upstox-access-token" class="rule-input font-mono" placeholder="Access Token">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-upstox-petal-symbol" class="rule-label">Leg 1 Key</label>
+                                        <input type="text" id="input-upstox-petal-symbol" class="rule-input font-mono" value="MCX_FO|41223">
+                                    </div>
+                                    <div class="config-item">
+                                        <label for="input-upstox-mini-symbol" class="rule-label">Leg 2 Key</label>
+                                        <input type="text" id="input-upstox-mini-symbol" class="rule-input font-mono" value="MCX_FO|41224">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="safety-bottom-row" style="display: flex; flex-direction: column; gap: 0.65rem;">
+                                <div class="toggle-group" style="display: flex; align-items: center; justify-content: space-between;">
+                                    <span class="rule-label" style="margin: 0;">Paper Trading Mode</span>
+                                    <label class="switch">
+                                        <input type="checkbox" id="input-paper-mode" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                                <div class="action-buttons-group" style="display: flex; gap: 0.5rem;">
+                                    <button id="update-params-btn" class="update-button" style="flex: 1; padding: 0.45rem 0.75rem; font-weight: 700;">Save Parameters</button>
+                                    <button id="download-btn" class="metallic-button" style="padding: 0.45rem 0.75rem;">Download Logic</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANE 2: Month Master Mapping Manager -->
+                <div id="right-pane-master" class="right-pane" data-tab="settings" style="display: none;">
+                    <div class="control-card month-master-panel collapsible-card" id="card-month-master" style="width: 100%; padding: 1.1rem;">
+                        <div class="card-header-toggle" onclick="toggleCard('card-month-master')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+                            <h2 style="margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--text-primary); border-bottom: none; padding-bottom: 0;">📅 Month Master Manager</h2>
+                            <span class="toggle-arrow" style="display: inline-block; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s; transform: rotate(180deg);">▼</span>
+                        </div>
+                        <div class="card-content" style="display: flex; margin-top: 0.85rem; flex-direction: column; gap: 0.75rem;">
+                            <!-- Form to Add Mapping -->
+                            <div class="configs-inputs-grid" style="grid-template-columns: repeat(2, 1fr); gap: 0.55rem;">
+                                <div class="config-item">
+                                    <label class="rule-label">Leg 1 Symbol</label>
+                                    <input type="text" id="mm-petal-symbol" class="rule-input font-mono" placeholder="e.g. GOLDPETAL...">
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Leg 1 Token</label>
+                                    <input type="text" id="mm-petal-token" class="rule-input font-mono" placeholder="e.g. 571306">
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Leg 2 Symbol</label>
+                                    <input type="text" id="mm-mini-symbol" class="rule-input font-mono" placeholder="e.g. GOLDM...">
+                                </div>
+                                <div class="config-item">
+                                    <label class="rule-label">Leg 2 Token</label>
+                                    <input type="text" id="mm-mini-token" class="rule-input font-mono" placeholder="e.g. 571445">
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                                <label style="font-size: 0.72rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.35rem; cursor: pointer;">
+                                    <input type="checkbox" id="mm-capture-data" checked style="cursor: pointer;"> Capture Daily Stats
+                                </label>
+                                <button id="add-mm-mapping-btn" class="update-button" style="width: auto; padding: 0.35rem 1rem; font-weight: 700;">Add Mapping</button>
+                            </div>
+                            <!-- Table of current mappings -->
+                            <div class="table-container" style="max-height: 220px; overflow-y: auto; margin-top: 0.25rem; border: 1px solid var(--border-color); border-radius: 6px;">
+                                <table class="history-table" style="width: 100%; border-collapse: collapse; font-size: 0.72rem;">
+                                    <thead>
+                                        <tr style="background-color: rgba(255,255,255,0.03);">
+                                            <th style="padding: 0.45rem; text-align: left;">Leg 1</th>
+                                            <th style="padding: 0.45rem; text-align: left;">Leg 2</th>
+                                            <th style="padding: 0.45rem; text-align: right; width: 60px;">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="month-master-table-body">
+                                        <tr>
+                                            <td colspan="3" class="empty-table" style="text-align: center; padding: 0.85rem; color: var(--text-muted); font-size: 0.73rem;">No month mappings configured.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANE 3: Execution Terminal Logs Console -->
+                <div id="right-pane-terminal" class="right-pane" data-tab="settings" style="display: none;">
+                    <div class="data-card logs-panel collapsible-card" id="card-logs" style="height: fit-content; padding: 1rem;">
+                        <div class="panel-header-toggle" onclick="toggleCard('card-logs')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-color);">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <h2 style="font-size: 0.88rem; font-weight: 700; color: var(--text-primary); margin: 0;">Execution Terminal</h2>
+                                <div class="terminal-dots">
+                                    <span class="dot-red"></span>
+                                    <span class="dot-yellow"></span>
+                                    <span class="dot-green"></span>
+                                </div>
+                            </div>
+                            <span class="toggle-arrow" style="display: inline-block; font-size: 0.75rem; color: var(--text-muted); font-weight: 700; transition: transform 0.2s; transform: rotate(180deg);">▼</span>
+                        </div>
+                        <div class="card-content" style="display: block; margin-top: 0.65rem;">
+                            <div id="logs-container" class="console-body" style="border-top: none; border-radius: 6px; height: 380px; max-height: 480px; overflow-y: auto;">
+                                <div class="log-line system-msg">[SYSTEM] Initializing Quant Station...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANE 4: Trade Reports & Help Guide -->
+                <div id="right-pane-reports" class="right-pane" data-tab="settings" style="display: none; flex-direction: column; gap: 0.85rem;">
+                    <div class="data-card trade-history-panel" style="height: fit-content; padding: 1.1rem;">
+                        <div class="panel-header" style="border-bottom: none; padding-bottom: 0.45rem;">
+                            <h2 style="font-size: 0.88rem; font-weight: 700; color: var(--text-primary); margin: 0;">Trade Reports &amp; Exports</h2>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            <button id="export-all-trades-btn" class="csv-export-button" style="background-color: #10b981; color: white; width: 100%; justify-content: center; padding: 0.5rem; font-weight: 700;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                Export All Trades (CSV)
+                            </button>
+                            <button id="export-depth-spread-btn" class="csv-export-button" style="background-color: var(--accent-light, #3b82f6); color: white; width: 100%; justify-content: center; padding: 0.5rem; font-weight: 700;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                Spread &amp; Price High / Low Report (CSV)
+                            </button>
+                            <button id="export-csv-btn" class="csv-export-button" style="width: 100%; justify-content: center; padding: 0.5rem; font-weight: 700;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                Export Auto CSV
+                            </button>
+                        </div>
+                        <div class="table-container" style="display: none;">
+                            <table class="history-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 50px;">ID</th>
+                                        <th style="width: 130px;">Date & Time</th>
+                                        <th style="width: 110px;">Setup & Status</th>
+                                        <th>Execution Prices (Petal / Mini)</th>
+                                        <th>Spreads & Slippage</th>
+                                        <th style="text-align: right; padding-right: 1.5rem; width: 150px;">Net P&L</th>
+                                        <th>Details</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-body">
+                                    <tr>
+                                        <td colspan="10" class="empty-table">No completed or cancelled trades yet.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Quick Help Guide -->
+                    <section class="help-section" style="background-color: rgba(59,130,246,0.05); border: 1px solid rgba(59,130,246,0.15); border-radius: 10px; padding: 0.75rem 0.9rem; margin-top: 0.75rem;">
+                        <div id="toggle-help-btn" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+                            <h3 style="font-size: 0.78rem; color: #60A5FA; display: flex; align-items: center; gap: 0.35rem; font-weight: 700; margin: 0;">
+                                💡 Understanding Arbitrage
+                            </h3>
+                            <span id="help-arrow" style="font-size: 0.75rem; color: #60A5FA; font-weight: 700;">▼</span>
+                        </div>
+                        <div id="help-content" style="display: none; margin-top: 0.65rem; border-top: 1px dashed rgba(59,130,246,0.2); padding-top: 0.55rem; font-size: 0.72rem; color: #94A3B8; line-height: 1.45;">
+                            <strong style="color: #60A5FA; display: block; margin-bottom: 0.2rem;">🔹 Expansion (Spread Low):</strong>
+                            Buy Petal &amp; Sell Mini. Expect spread to expand to target.
+                            <br><br>
+                            <strong style="color: #60A5FA; display: block; margin-bottom: 0.2rem;">🔹 Contraction (Spread High):</strong>
+                            Sell Petal &amp; Buy Mini. Expect spread to contract down to entry.
+                            <br><br>
+                            <strong style="color: #60A5FA; display: block; margin-bottom: 0.2rem;">🔹 Multipliers:</strong>
+                            Petal (100x), Mini (10x). P&amp;L calculated automatically.
+                        </div>
+                    </section>
+                </div>
+            </aside>
+        </div>
     </div>
     
-    <script src="script.js?v=1.4"></script>
+    <!-- Mobile Bottom Tab Navigation Bar -->
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav">
+        <button class="nav-tab active" id="tab-btn-spreads" onclick="switchMobileTab('spreads')">
+            <div class="nav-tab-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="20" x2="18" y2="10"></line>
+                    <line x1="12" y1="20" x2="12" y2="4"></line>
+                    <line x1="6" y1="20" x2="6" y2="14"></line>
+                </svg>
+            </div>
+            <span class="nav-tab-label">Spreads</span>
+        </button>
+        <button class="nav-tab" id="tab-btn-automation" onclick="switchMobileTab('automation')">
+            <div class="nav-tab-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+                    <circle cx="12" cy="5" r="2"></circle>
+                    <path d="M12 7v4"></path>
+                    <line x1="8" y1="16" x2="8.01" y2="16"></line>
+                    <line x1="16" y1="16" x2="16.01" y2="16"></line>
+                </svg>
+            </div>
+            <span class="nav-tab-label">Automation</span>
+        </button>
+        <button class="nav-tab" id="tab-btn-trades" onclick="switchMobileTab('trades')">
+            <div class="nav-tab-icon" style="position: relative;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                    <polyline points="10 9 9 9 8 9"></polyline>
+                </svg>
+                <span id="mobile-open-trades-badge" class="nav-badge" style="display: none;">0</span>
+            </div>
+            <span class="nav-tab-label">Trades</span>
+        </button>
+        <button class="nav-tab" id="tab-btn-settings" onclick="switchMobileTab('settings')">
+            <div class="nav-tab-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+            </div>
+            <span class="nav-tab-label">Settings</span>
+        </button>
+    </nav>
+    
+    <!-- Modal: Edit Trade Target Gap / Target Spread -->
+    <div id="ta-edit-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <span style="font-size: 1.1rem;">✏️</span>
+                    <h3 id="ta-edit-modal-title" style="margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--text-primary);">Edit Trade Target</h3>
+                </div>
+                <button type="button" class="modal-close-btn" onclick="closeEditTaTradeModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 0.85rem; padding: 1rem 0;">
+                <input type="hidden" id="ta-edit-trade-id" value="">
+                <input type="hidden" id="ta-edit-trade-direction" value="">
+                <input type="hidden" id="ta-edit-trade-entry-spread" value="">
+                <input type="hidden" id="ta-edit-trade-type" value="lots">
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; background: rgba(255,255,255,0.03); padding: 0.75rem; border-radius: 6px; border: 1px solid var(--border-color);">
+                    <div>
+                        <span style="font-size: 0.7rem; color: var(--text-muted); display: block;">Direction</span>
+                        <strong id="ta-edit-disp-direction" class="font-mono" style="font-size: 0.82rem; color: var(--text-primary);">--</strong>
+                    </div>
+                    <div>
+                        <span style="font-size: 0.7rem; color: var(--text-muted); display: block;">Filled Entry Spread</span>
+                        <strong id="ta-edit-disp-entry-spread" class="font-mono" style="font-size: 0.82rem; color: #38bdf8;">--</strong>
+                    </div>
+                </div>
+
+                <div class="config-item">
+                    <label for="ta-edit-input-gap" class="rule-label" style="font-size: 0.75rem; color: var(--text-secondary);">Target Gap (Spread Points Difference)</label>
+                    <input type="number" step="0.1" id="ta-edit-input-gap" class="rule-input font-mono" placeholder="e.g. 110" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.9rem;">
+                    <small style="color: var(--text-muted); font-size: 0.68rem; margin-top: 0.2rem; display: block;">Adjusting gap changes the target exit spread for this specific order.</small>
+                </div>
+
+                <div class="config-item">
+                    <label for="ta-edit-input-target-spread" class="rule-label" style="font-size: 0.75rem; color: var(--text-secondary);">Calculated Target Exit Spread</label>
+                    <input type="number" step="0.1" id="ta-edit-input-target-spread" class="rule-input font-mono" placeholder="Target Exit Spread" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.9rem; color: #34d399;">
+                </div>
+            </div>
+            <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color);">
+                <button type="button" class="metallic-button" onclick="closeEditTaTradeModal()" style="padding: 0.4rem 1rem; font-size: 0.78rem;">Cancel</button>
+                <button type="button" id="ta-edit-save-btn" class="update-button" onclick="saveEditTaTrade()" style="width: auto; padding: 0.4rem 1.25rem; font-size: 0.78rem; font-weight: 700;">💾 Save Target</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal: Edit Trade Automation with Lots Bot Instance -->
+    <div id="ta-lots-edit-config-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-card" style="max-width: 520px; width: 95%;">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <span style="font-size: 1.1rem;">⚙️</span>
+                    <h3 id="ta-lots-edit-modal-title" style="margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--text-primary);">Edit Lots Bot Instance</h3>
+                </div>
+                <button type="button" class="modal-close-btn" onclick="closeEditTaLotsConfigModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 0.85rem; padding: 1rem 0;">
+                <input type="hidden" id="ta-lots-edit-config-index" value="-1">
+
+                <!-- Pair & Mode Banner -->
+                <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.03); padding: 0.6rem 0.75rem; border-radius: 6px; border: 1px solid var(--border-color);">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.7rem; color: var(--text-muted);">Pair:</span>
+                        <strong id="ta-lots-edit-disp-pair" class="font-mono" style="font-size: 0.82rem; color: var(--text-primary);">--</strong>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span id="ta-lots-edit-disp-mode" style="font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; font-weight: 700;">--</span>
+                    </div>
+                </div>
+
+                <!-- Already Traded Warning Banner (shown dynamically if trades already executed) -->
+                <div id="ta-lots-edit-traded-alert" style="display: none; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 6px; padding: 0.6rem 0.75rem; font-size: 0.74rem; color: #fbbf24; line-height: 1.45;">
+                    <div style="display: flex; align-items: center; gap: 0.4rem; font-weight: 700; margin-bottom: 0.25rem;">
+                        <span>🔒</span> <span id="ta-lots-edit-traded-alert-title">Already Traded Levels Locked</span>
+                    </div>
+                    <div id="ta-lots-edit-traded-alert-desc" style="color: var(--text-secondary); font-size: 0.7rem;">
+                        Pehle se execute ho chuke trades dobara nahi liye jayenge. Aap sirf aage ke remaining levels edit kar sakte hain.
+                    </div>
+                </div>
+
+                <!-- Parameters Grid -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                    <div class="config-item">
+                        <label class="rule-label" style="font-size: 0.72rem; color: var(--text-secondary);">Direction</label>
+                        <select id="ta-lots-edit-direction" class="rule-input font-mono" style="width: 100%; box-sizing: border-box; font-size: 0.82rem; font-weight: 700;">
+                            <option value="Expansion">Expansion</option>
+                            <option value="Contraction">Contraction</option>
+                        </select>
+                    </div>
+                    <div class="config-item">
+                        <label class="rule-label" style="font-size: 0.72rem; color: var(--text-secondary);">Base Entry Diff</label>
+                        <input type="number" step="1" id="ta-lots-edit-entry-diff" class="rule-input font-mono" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.85rem;">
+                    </div>
+                    <div class="config-item">
+                        <label class="rule-label" style="font-size: 0.72rem; color: var(--text-secondary);">Averaging Step</label>
+                        <input type="number" step="1" id="ta-lots-edit-averaging-step" class="rule-input font-mono" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.85rem;">
+                    </div>
+                    <div class="config-item">
+                        <label class="rule-label" style="font-size: 0.72rem; color: var(--text-secondary);">Target Exit Gap</label>
+                        <input type="number" step="1" id="ta-lots-edit-exit-gap" class="rule-input font-mono" style="width: 100%; box-sizing: border-box; font-weight: 700; font-size: 0.85rem;">
+                    </div>
+                </div>
+
+                <!-- Lots Sequence Section -->
+                <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label class="rule-label" style="font-size: 0.74rem; font-weight: 700; color: var(--text-primary); margin: 0;">Lots Ladder Configuration</label>
+                        <span id="ta-lots-edit-total-preview" style="font-size: 0.68rem; color: var(--text-muted); font-family: var(--font-mono);">--</span>
+                    </div>
+
+                    <!-- Already Traded Levels Badge Box (if any) -->
+                    <div id="ta-lots-edit-traded-levels-box" style="display: none; background: rgba(52, 211, 153, 0.08); border: 1px dashed rgba(52, 211, 153, 0.3); border-radius: 5px; padding: 0.45rem 0.6rem;">
+                        <div style="font-size: 0.65rem; color: #34d399; font-weight: 700; margin-bottom: 0.2rem; text-transform: uppercase;">✅ Already Traded Levels (Cannot be edited / Won't re-trigger)</div>
+                        <div id="ta-lots-edit-traded-levels-list" style="display: flex; flex-wrap: wrap; gap: 0.35rem;"></div>
+                    </div>
+
+                    <!-- Editable Remaining / Future Levels -->
+                    <div>
+                        <label id="ta-lots-edit-remaining-label" class="rule-label" style="font-size: 0.7rem; color: var(--text-secondary); margin-bottom: 0.2rem; display: block;">Upcoming Lots Sequence (Comma Separated)</label>
+                        <input type="text" id="ta-lots-edit-lots-input" class="rule-input font-mono" placeholder="e.g. 3, 4" style="width: 100%; box-sizing: border-box; font-weight: 700; color: #f59e0b; font-size: 0.88rem;">
+                        <small id="ta-lots-edit-lots-hint" style="color: var(--text-muted); font-size: 0.66rem; margin-top: 0.25rem; display: block;">Har level ke lots comma se alag karein (e.g. 3, 4). Ye aage aane wale steps par 1-1 lot karke 10s gap pe execute honge.</small>
+                    </div>
+
+                    <!-- Dynamic Sequence Flow Preview -->
+                    <div id="ta-lots-edit-flow-preview" style="font-size: 0.7rem; font-family: var(--font-mono); padding: 0.4rem 0.5rem; background: var(--bg-card); border-radius: 4px; border: 1px solid var(--border-color); display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center;"></div>
+                </div>
+
+                <!-- Execution Mode Toggle -->
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.25rem 0.1rem;">
+                    <span style="font-size: 0.74rem; color: var(--text-secondary);">Trading Mode</span>
+                    <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.74rem; cursor: pointer;">
+                        <input type="checkbox" id="ta-lots-edit-paper-mode" style="cursor: pointer;">
+                        <span id="ta-lots-edit-paper-mode-label" style="font-weight: 600;">Paper Trading Mode</span>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color);">
+                <button type="button" class="metallic-button" onclick="closeEditTaLotsConfigModal()" style="padding: 0.4rem 1rem; font-size: 0.78rem;">Cancel</button>
+                <button type="button" id="ta-lots-edit-save-btn" class="update-button" onclick="saveEditTaLotsConfig()" style="width: auto; padding: 0.4rem 1.25rem; font-size: 0.78rem; font-weight: 700; background: #38bdf8; color: #000;">💾 Save Changes</button>
+            </div>
+        </div>
+    </div>
+    <!-- Floating Screen Edge Quick-Expand Buttons -->
+    <button id="floating-expand-left" class="floating-col-toggle floating-left desktop-only" onclick="toggleLeftCol()" style="display: none;" title="Open Bot Studio (Left Column)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        <span>🤖 Bots</span>
+    </button>
+    <button id="floating-expand-right" class="floating-col-toggle floating-right desktop-only" onclick="toggleRightCol()" style="display: none;" title="Open Settings Dock (Right Column)">
+        <span>⚙️ Settings</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+    </button>
+    
+    <script src="script.js?v=3.5"></script>
 </body>
 </html>

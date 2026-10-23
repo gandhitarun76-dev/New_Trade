@@ -1,5 +1,5 @@
 const customToken = localStorage.getItem("api_token");
-const host = window.location.host || "localhost:6870";
+const host = window.location.host || "localhost:7890";
 const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 const WS_URL = customToken ? `${protocol}//${host}/ws/live-data?token=${customToken}` : `${protocol}//${host}/ws/live-data`;
 
@@ -65,6 +65,8 @@ const killSwitchBtn = document.getElementById("kill-switch-btn");
 const exportCsvBtn = document.getElementById("export-csv-btn");
 const exportManualCsvBtn = document.getElementById("export-manual-csv-btn");
 const exportDepthSpreadBtn = document.getElementById("export-depth-spread-btn");
+const exportMonthMasterCsvBtn = document.getElementById("export-month-master-csv-btn");
+const exportAllTradesBtn = document.getElementById("export-all-trades-btn");
 const downloadBtn = document.getElementById("download-btn");
 const updateParamsBtn = document.getElementById("update-params-btn");
 
@@ -75,12 +77,6 @@ const slInput = document.getElementById("input-sl");
 
 const checkboxTarget = document.getElementById("checkbox-target");
 const inputAutoTargetVal = document.getElementById("input-auto-target-val");
-
-const checkboxSl = document.getElementById("checkbox-sl");
-const inputAutoSlVal = document.getElementById("input-auto-sl-val");
-
-const checkboxSquareoff = document.getElementById("checkbox-squareoff");
-const inputAutoSquareoffTime = document.getElementById("input-auto-squareoff-time");
 
 const paperModeInput = document.getElementById("input-paper-mode");
 const autoTradingInput = document.getElementById("input-auto-trading");
@@ -146,11 +142,47 @@ const taInputEntryDiff = document.getElementById("ta-input-entry-diff");
 const taInputAveragingStep = document.getElementById("ta-input-averaging-step");
 const taInputExitGap = document.getElementById("ta-input-exit-gap");
 const taInputQuantity = document.getElementById("ta-input-quantity");
+const taInputMaxOrders = document.getElementById("ta-input-max-orders");
 const taSelectDirection = document.getElementById("ta-select-direction");
 const taCheckboxPaperMode = document.getElementById("ta-checkbox-paper-mode");
 const taAddConfigBtn = document.getElementById("ta-add-config-btn");
+const taClearAllTradesBtn = document.getElementById("ta-clear-all-trades-btn");
 const taConfigsBody = document.getElementById("ta-configs-body");
 const taTradesBody = document.getElementById("ta-trades-body");
+
+// Trade Automation with Lots DOM References
+const taLotsSelectMonth = document.getElementById("ta-lots-select-month");
+const taLotsSelectDirection = document.getElementById("ta-lots-select-direction");
+const taLotsInputEntryDiff = document.getElementById("ta-lots-input-entry-diff");
+const taLotsInputAveragingStep = document.getElementById("ta-lots-input-averaging-step");
+const taLotsInputExitGap = document.getElementById("ta-lots-input-exit-gap");
+const taLotsInputLots = document.getElementById("ta-lots-input-lots");
+const taLotsCheckboxPaperMode = document.getElementById("ta-lots-checkbox-paper-mode");
+const taLotsAddConfigBtn = document.getElementById("ta-lots-add-config-btn");
+const taLotsClearAllTradesBtn = document.getElementById("ta-lots-clear-all-trades-btn");
+const taLotsConfigsBody = document.getElementById("ta-lots-configs-body");
+const taLotsTradesBody = document.getElementById("ta-lots-trades-body");
+const taLotsPreviewGrid = document.getElementById("ta-lots-preview-grid");
+const taLotsPreviewTotal = document.getElementById("ta-lots-preview-total");
+
+// Manual BOT DOM References
+const mbotSelectPair = document.getElementById("mbot-select-pair");
+const mbotSelectDirection = document.getElementById("mbot-select-direction");
+const mbotTriggerDiff = document.getElementById("mbot-trigger-diff");
+const mbotDiffGap = document.getElementById("mbot-diff-gap");
+const mbotTotalOrders = document.getElementById("mbot-total-orders");
+const mbotLotsPerOrder = document.getElementById("mbot-lots-per-order");
+const mbotStartBtn = document.getElementById("mbot-start-btn");
+const mbotStopBtn = document.getElementById("mbot-stop-btn");
+const mbotStopAllBtn = document.getElementById("mbot-stop-all-btn");
+const mbotCancelEditBtn = document.getElementById("mbot-cancel-edit-btn");
+const mbotEditId = document.getElementById("mbot-edit-id");
+const mbotActiveBadge = document.getElementById("manual-bot-active-badge");
+const mbotStatusText = document.getElementById("manual-bot-status-text");
+const mbotWhyWaiting = document.getElementById("manual-bot-why-waiting");
+const mbotProgressText = document.getElementById("manual-bot-progress-text");
+const mbotTasksBody = document.getElementById("mbot-tasks-body");
+const mbotTasksBadge = document.getElementById("mbot-tasks-badge");
 
 let lastMonthMasterStr = "";
 
@@ -376,8 +408,10 @@ function updateDashboard(data) {
     winRatioBadge.innerText = `${data.win_ratio.toFixed(2)}%`;
     
     const realizedPnl = data.realized_pnl;
-    realizedPnlBadge.innerText = (realizedPnl >= 0 ? "+" : "") + realizedPnl.toLocaleString('en-IN', { minimumFractionDigits: 2 });
-    realizedPnlBadge.className = "badge-value " + (realizedPnl > 0 ? "pnl-profit" : realizedPnl < 0 ? "pnl-loss" : "");
+    if (realizedPnlBadge) {
+        realizedPnlBadge.innerText = (realizedPnl >= 0 ? "+" : "") + realizedPnl.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+        realizedPnlBadge.className = "badge-value " + (realizedPnl > 0 ? "pnl-profit" : realizedPnl < 0 ? "pnl-loss" : "");
+    }
 
     // 4. Groww Holdings Wealth Summary Update
     const currentValEl = document.getElementById("groww-current-value");
@@ -424,7 +458,7 @@ function updateDashboard(data) {
     if (status === "Active") {
         statusBadgeEl.classList.add("status-active");
         entryBtn.disabled = data.auto_trading_enabled;
-        exitBtn.disabled = true;
+        if (exitBtn) exitBtn.disabled = true;
         if (data.auto_trading_enabled) {
             entryBtn.innerHTML = `Auto Active`;
         } else {
@@ -433,23 +467,34 @@ function updateDashboard(data) {
     } else if (status === "In-Position") {
         statusBadgeEl.classList.add("status-in-position");
         entryBtn.disabled = true;
-        exitBtn.disabled = false;
+        if (exitBtn) exitBtn.disabled = false;
         entryBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M12 5v14M5 12h14"/></svg> Manual Entry`;
     } else if (status === "Halted") {
         statusBadgeEl.classList.add("status-halted");
         entryBtn.disabled = true;
-        exitBtn.disabled = true;
+        if (exitBtn) exitBtn.disabled = true;
         entryBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M12 5v14M5 12h14"/></svg> Manual Entry`;
     } else if (status === "Hold") {
         statusBadgeEl.classList.add("status-hold");
         entryBtn.disabled = true;
-        exitBtn.disabled = true;
+        if (exitBtn) exitBtn.disabled = true;
         entryBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M12 5v14M5 12h14"/></svg> Market Hold`;
     } else if (status === "Suspended") {
         statusBadgeEl.classList.add("status-suspended");
         entryBtn.disabled = true;
-        exitBtn.disabled = true;
+        if (exitBtn) exitBtn.disabled = true;
         entryBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="btn-icon"><path d="M12 5v14M5 12h14"/></svg> Suspended`;
+    }
+
+    // Sync Hold button visual state from server
+    const holdBtn = document.getElementById("btn-system-hold");
+    if (holdBtn) {
+        const isHold = (status === "Hold");
+        holdBtn.dataset.state = isHold ? "hold" : "active";
+        holdBtn.innerHTML = isHold ? "▶️ Resume Trades" : "⏸️ Hold All Trades";
+        holdBtn.style.background = isHold ? "rgba(239,68,68,0.18)" : "rgba(245,158,11,0.12)";
+        holdBtn.style.color = isHold ? "#ef4444" : "#f59e0b";
+        holdBtn.style.borderColor = isHold ? "rgba(239,68,68,0.35)" : "rgba(245,158,11,0.3)";
     }
 
     if (positionDirBadge) {
@@ -496,12 +541,6 @@ function updateDashboard(data) {
     syncCheckboxField(checkboxTarget, data.auto_target_enabled);
     syncInputField(inputAutoTargetVal, data.auto_target_val);
     
-    syncCheckboxField(checkboxSl, data.auto_sl_enabled);
-    syncInputField(inputAutoSlVal, data.auto_sl_val);
-    
-    syncCheckboxField(checkboxSquareoff, data.auto_square_off_enabled);
-    syncInputField(inputAutoSquareoffTime, data.auto_square_off_time);
-    
     syncInputField(inputSpreadBuffer, data.spread_buffer);
     syncCheckboxField(checkboxContractionEntry, data.auto_contraction_enabled);
     syncCheckboxField(checkboxSpreadExit, data.auto_spread_exit_enabled);
@@ -523,7 +562,7 @@ function updateDashboard(data) {
             tradingModeBadge.style.color = "#ef4444";
         }
     }
-    if (document.activeElement !== autoTradingInput && data.auto_trading_enabled !== undefined) {
+    if (autoTradingInput && document.activeElement !== autoTradingInput && data.auto_trading_enabled !== undefined) {
         autoTradingInput.checked = data.auto_trading_enabled;
     }
     
@@ -600,131 +639,260 @@ function updateDashboard(data) {
 
     // 8. Manual Trades Table
     const manualTrades = data.manual_trades || [];
+    const manualSummaryEl = document.getElementById('manual-trades-summary');
+    if (manualSummaryEl) {
+        let mPending = 0, mClosed = 0;
+        manualTrades.forEach(t => {
+            const s = String(t.status || "").trim().toLowerCase();
+            if (s === 'pending') mPending++;
+            else if (s === 'closed' || s === 'completed') mClosed++;
+        });
+        manualSummaryEl.innerHTML = `
+            <div class="summary-item">Pending <strong>${mPending}</strong></div>
+            <div class="summary-item">Closed <strong>${mClosed}</strong></div>
+        `;
+    }
+   // Accordion expansion state persistence across WebSocket ticks
+window.manualAccordionState = window.manualAccordionState || {};
+window.toggleManualAccordion = function(mcardId) {
+    const el = document.getElementById(mcardId);
+    const arr = document.getElementById('arr-' + mcardId);
+    if (!el) return;
+    const isCurrentlyOpen = el.style.display === 'block';
+    const newState = !isCurrentlyOpen;
+    window.manualAccordionState[mcardId] = newState;
+    el.style.display = newState ? 'block' : 'none';
+    if (arr) {
+        arr.style.transform = newState ? 'rotate(180deg)' : 'rotate(0deg)';
+    }
+};
+
+window.taAccordionState = window.taAccordionState || {};
+window.toggleTaAccordion = function(tacardId) {
+    const el = document.getElementById(tacardId);
+    const arr = document.getElementById('arr-' + tacardId);
+    if (!el) return;
+    const isCurrentlyOpen = el.style.display === 'block';
+    const newState = !isCurrentlyOpen;
+    window.taAccordionState[tacardId] = newState;
+    el.style.display = newState ? 'block' : 'none';
+    if (arr) {
+        arr.style.transform = newState ? 'rotate(180deg)' : 'rotate(0deg)';
+    }
+};
+
+window.taLotsAccordionState = window.taLotsAccordionState || {};
+window.toggleTaLotsAccordion = function(talotscardId) {
+    const el = document.getElementById(talotscardId);
+    const arr = document.getElementById('arr-' + talotscardId);
+    if (!el) return;
+    const isCurrentlyOpen = el.style.display === 'block';
+    const newState = !isCurrentlyOpen;
+    window.taLotsAccordionState[talotscardId] = newState;
+    el.style.display = newState ? 'block' : 'none';
+    if (arr) {
+        arr.style.transform = newState ? 'rotate(180deg)' : 'rotate(0deg)';
+    }
+};
+
     if (!manualTradesBody) {
         // Guard if element is missing
-    } else if (manualTrades.length === 0) {
-        manualTradesBody.innerHTML = `<tr><td colspan="9" class="empty-table">No active or pending manual trades.</td></tr>`;
     } else {
         manualTradesBody.innerHTML = "";
-        // Optimize: Show all active/pending manual trades, and only last 10 closed ones to prevent DOM rendering lag
-        const activeManual = manualTrades.filter(t => t.status === "Open" || t.status === "Pending" || !t.status);
-        const closedManual = manualTrades.filter(t => t.status !== "Open" && t.status !== "Pending" && t.status);
-        const limitedClosedManual = closedManual.slice(-10);
-        const manualTradesToRender = [...activeManual, ...limitedClosedManual];
-
-        manualTradesToRender.forEach(trade => {
-            const tr = document.createElement("tr");
-            
-            // Format status badge
-            let statusBadge = "";
-            const status = trade.status || "Pending";
-            if (status === "Pending") {
-                statusBadge = `<span class="badge-pending" style="background-color: rgba(245,158,11,0.15); color: #f59e0b; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; border: 1px solid rgba(245,158,11,0.25);">PENDING</span>`;
-            } else if (status === "Open") {
-                statusBadge = `<span class="badge-open" style="background-color: rgba(52,211,153,0.15); color: #34d399; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; border: 1px solid rgba(52,211,153,0.25);">OPEN</span>`;
-            } else if (status === "Failed") {
-                statusBadge = `<span class="badge-failed" style="background-color: rgba(239,68,68,0.15); color: #ef4444; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; border: 1px solid rgba(239,68,68,0.25);">FAILED</span>`;
-            } else {
-                statusBadge = `<span class="badge-closed" style="background-color: rgba(148,163,184,0.15); color: #94a3b8; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; border: 1px solid rgba(148,163,184,0.25);">${status.toUpperCase()}</span>`;
-            }
-            
-            const triggerDiffDisplay = (trade.trigger_diff !== null && trade.trigger_diff !== undefined) ? parseFloat(trade.trigger_diff).toFixed(2) : "Immediate";
-            const filledSpreadDisplay = (trade.entry_spread !== undefined && trade.entry_spread !== null && trade.entry_spread !== 0.0) ? parseFloat(trade.entry_spread).toFixed(2) : "--";
-            const entrySlippage = trade.entry_slippage !== undefined ? trade.entry_slippage : 0.0;
-            const slippageClass = entrySlippage > 0 ? "pnl-loss" : entrySlippage < 0 ? "pnl-profit" : "";
-            const slippageText = (entrySlippage !== 0.0 && status !== "Pending") ? `<small class="${slippageClass}">(${(entrySlippage >= 0 ? "+" : "")}${entrySlippage.toFixed(1)})</small>` : "";
-
-            let triggerColContent = "";
-            if (status === "Pending") {
-                triggerColContent = `<span class="font-mono"><strong>${triggerDiffDisplay}</strong></span>`;
-            } else {
-                triggerColContent = `
-                    <div style="font-size: 0.72rem; line-height: 1.4;">
-                        <div>Target: <span class="font-mono"><strong>${triggerDiffDisplay}</strong></span></div>
-                        <div>Filled: <span class="font-mono"><strong>${filledSpreadDisplay}</strong></span> ${slippageText}</div>
-                    </div>
-                `;
-            }
-
-            const petalEntry = trade.petal_entry_price || 0.0;
-            const miniEntry = trade.mini_entry_price || 0.0;
-            
-            // Format Col: Execution Prices
-            let pricesContent = "--";
-            if (status === "Open" || status === "Closed" || status === "Completed") {
-                pricesContent = `
-                    <div style="font-size: 0.72rem; line-height: 1.4;">
-                        <div>P: <strong>${petalEntry.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></div>
-                        <div>M: <strong>${miniEntry.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></div>
-                    </div>
-                `;
-            }
-            
-            // Format Col: Live P&L
-            let pnlContent = "--";
-            if (status === "Open") {
-                const unrealizedPnl = trade.unrealized_pnl || 0.0;
-                const pnlClass = unrealizedPnl >= 0 ? "pnl-profit" : "pnl-loss";
-                pnlContent = `<strong class="${pnlClass}" style="font-family: var(--font-mono);">${unrealizedPnl >= 0 ? "+" : ""}${unrealizedPnl.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>`;
-            } else if (status === "Closed" || status === "Completed") {
-                const realizedPnl = trade.pnl || 0.0;
-                const pnlClass = realizedPnl >= 0 ? "pnl-profit" : "pnl-loss";
-                pnlContent = `<span class="${pnlClass}" style="font-family: var(--font-mono);">${realizedPnl >= 0 ? "+" : ""}${realizedPnl.toLocaleString('en-IN', { minimumFractionDigits: 2 })} (Net)</span>`;
-            } else if (status === "Failed") {
-                pnlContent = `<span style="color: var(--text-muted); font-size: 0.65rem; max-width: 150px; display: inline-block; word-break: break-word;">${trade.reason || "Trigger failed"}</span>`;
-            }
-            
-            // Action button
-            let actionBtn = "";
-            if (status === "Pending") {
-                actionBtn = `<button class="action-btn exit-button" onclick="cancelManualTrade(${trade.id})" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0; background: #ea580c;">Cancel</button>`;
-            } else if (status === "Open") {
-                actionBtn = `<button class="action-btn exit-button" onclick="exitManualTrade(${trade.id})" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0;">Square Off</button>`;
-            } else {
-                actionBtn = `<button class="metallic-button" onclick="dismissManualTrade(${trade.id})" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0; background: rgba(255,255,255,0.03); color: var(--text-muted);">Dismiss</button>`;
-            }
-            
-            const tradeTime = trade.entry_time || "--";
-            const petalSym = trade.petal_symbol || data.petal_symbol || "GOLDPETAL";
-            const miniSym = trade.mini_symbol || data.mini_symbol || "GOLDMINI";
-            const symbolsContent = `
-                <div style="font-size: 0.7rem; line-height: 1.3;">
-                    <div>L1: <strong class="font-mono" style="color: var(--text-primary);">${petalSym}</strong></div>
-                    <div>L2: <strong class="font-mono" style="color: var(--text-secondary);">${miniSym}</strong></div>
-                </div>
-            `;
-            
-            tr.innerHTML = `
-                <td class="font-mono">${trade.id}</td>
-                <td>${tradeTime}</td>
-                <td>${symbolsContent}</td>
-                <td><strong>${trade.direction}</strong></td>
-                <td class="font-mono">${trade.quantity}</td>
-                <td>${triggerColContent}</td>
-                <td>${statusBadge}</td>
-                <td>${pricesContent}</td>
-                <td>${pnlContent}</td>
-                <td style="text-align: right; padding-right: 1.5rem;">${actionBtn}</td>
-            `;
-            
-            manualTradesBody.appendChild(tr);
+        // Strictly show only 2 types of orders: Pending and Closed
+        const pendingManual = manualTrades.filter(t => {
+            const s = String(t.status || "").trim().toLowerCase();
+            return s === "pending";
         });
+        const closedManual = manualTrades.filter(t => {
+            const s = String(t.status || "").trim().toLowerCase();
+            return s === "closed" || s === "completed";
+        });
+
+        // Sort pending trades descending by ID so the latest pending order is at the very top
+        pendingManual.sort((a, b) => (b.id || 0) - (a.id || 0));
+
+        // Sort closed trades descending by ID so latest closed are on top within closed, limited to strictly 5
+        closedManual.sort((a, b) => (b.id || 0) - (a.id || 0));
+        const limitedClosedManual = closedManual.slice(0, 5);
+
+        // Pending orders on top, Closed orders at the bottom
+        const manualTradesToRender = [...pendingManual, ...limitedClosedManual];
+
+        if (manualTradesToRender.length === 0) {
+            manualTradesBody.innerHTML = `<tr><td colspan="10" class="empty-table">No pending or closed manual orders.</td></tr>`;
+        } else {
+            manualTradesToRender.forEach(trade => {
+                const tr = document.createElement("tr");
+                
+                // Format status badge (Only Pending or Closed):
+                const rawStatus = (trade.status !== undefined && trade.status !== null) ? String(trade.status).trim() : "";
+                const normStatus = rawStatus.toLowerCase();
+                
+                const isPending = normStatus === "pending";
+                const status = isPending ? "Pending" : "Closed";
+                const statusBadge = isPending
+                    ? `<span class="badge-pending" style="background-color: rgba(245,158,11,0.15); color: #f59e0b; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; border: 1px solid rgba(245,158,11,0.25);">PENDING</span>`
+                    : `<span class="badge-closed" style="background-color: rgba(148,163,184,0.15); color: #94a3b8; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; border: 1px solid rgba(148,163,184,0.25);">CLOSED</span>`;
+                
+                const triggerDiffDisplay = (trade.trigger_diff !== null && trade.trigger_diff !== undefined) ? parseFloat(trade.trigger_diff).toFixed(2) : "Immediate";
+                const filledSpreadDisplay = (trade.entry_spread !== undefined && trade.entry_spread !== null && trade.entry_spread !== 0.0) ? parseFloat(trade.entry_spread).toFixed(2) : "--";
+                const entrySlippage = trade.entry_slippage !== undefined ? trade.entry_slippage : 0.0;
+                const slippageClass = entrySlippage > 0 ? "pnl-loss" : entrySlippage < 0 ? "pnl-profit" : "";
+                const slippageText = (entrySlippage !== 0.0 && status !== "Pending") ? `<small class="${slippageClass}">(${(entrySlippage >= 0 ? "+" : "")}${entrySlippage.toFixed(1)})</small>` : "";
+
+                let triggerColContent = "";
+                if (status === "Pending") {
+                    triggerColContent = `<span class="font-mono"><strong>${triggerDiffDisplay}</strong></span>`;
+                } else {
+                    triggerColContent = `
+                        <div style="font-size: 0.72rem; line-height: 1.4;">
+                            <div>Target: <span class="font-mono"><strong>${triggerDiffDisplay}</strong></span></div>
+                            <div>Filled: <span class="font-mono"><strong>${filledSpreadDisplay}</strong></span> ${slippageText}</div>
+                        </div>
+                    `;
+                }
+
+                const petalEntry = trade.petal_entry_price || 0.0;
+                const miniEntry = trade.mini_entry_price || 0.0;
+                
+                // Format Col: Execution Prices
+                let pricesContent = "--";
+                if (status === "Closed") {
+                    pricesContent = `
+                        <div style="font-size: 0.72rem; line-height: 1.4;">
+                            <div>P: <strong>${petalEntry.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></div>
+                            <div>M: <strong>${miniEntry.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></div>
+                        </div>
+                    `;
+                }
+                
+                // Entry/Exit Timing (replaces P&L column)
+                let pnlContent = "--";
+                const mEntryDate = trade.entry_date ? trade.entry_date.replace(/^\d{4}-/, '').replace('-', '/') : "";
+                const mEntryTime = trade.entry_time || "--";
+                if (status === "Pending") {
+                    pnlContent = `<div style="font-size:0.7rem;line-height:1.45;"><div style="color:var(--text-muted);font-size:0.62rem;">CREATED</div><div style="color:#f59e0b;font-family:var(--font-mono);">${mEntryDate} ${mEntryTime}</div><div style="color:var(--text-muted);font-size:0.62rem;margin-top:0.15rem;">FILLED</div><div style="color:var(--text-muted);">Waiting…</div></div>`;
+                } else {
+                    const mExitDate = trade.exit_date ? trade.exit_date.replace(/^\d{4}-/, '').replace('-', '/') : "";
+                    const mExitTime = trade.exit_time || "--";
+                    pnlContent = `<div style="font-size:0.7rem;line-height:1.45;"><div style="color:var(--text-muted);font-size:0.62rem;">ENTRY</div><div style="color:var(--text-secondary);font-family:var(--font-mono);">${mEntryDate} ${mEntryTime}</div><div style="color:var(--text-muted);font-size:0.62rem;margin-top:0.15rem;">EXIT</div><div style="color:#94a3b8;font-family:var(--font-mono);">${mExitDate} ${mExitTime}</div></div>`;
+                }
+                
+                // Action button: Cancel for Pending, Dismiss for Closed (STRICTLY NO EXIT BUTTON)
+                let actionBtn = "";
+                if (status === "Pending") {
+                    actionBtn = `<button class="action-btn exit-button" onclick="cancelManualTrade('${trade.id}')" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0; background: #ea580c; cursor: pointer;">Cancel</button>`;
+                } else {
+                    actionBtn = `<button class="metallic-button" onclick="dismissManualTrade('${trade.id}')" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0; background: rgba(255,255,255,0.03); color: var(--text-muted); cursor: pointer;">Dismiss</button>`;
+                }
+                
+                const tradeTime = trade.entry_time || "--";
+                const petalSym = trade.petal_symbol || data.petal_symbol || "GOLDPETAL";
+                const miniSym = trade.mini_symbol || data.mini_symbol || "GOLDMINI";
+                const symbolsContent = `
+                    <div style="font-size: 0.7rem; line-height: 1.3;">
+                        <div>L1: <strong class="font-mono" style="color: var(--text-primary);">${petalSym}</strong></div>
+                        <div>L2: <strong class="font-mono" style="color: var(--text-secondary);">${miniSym}</strong></div>
+                    </div>
+                `;
+                
+                // Mobile Accordion item
+                const mcardId = `m-card-${trade.id}`;
+                const userState = (window.manualAccordionState && window.manualAccordionState[mcardId] !== undefined)
+                    ? window.manualAccordionState[mcardId]
+                    : undefined;
+                const isOpen = (userState !== undefined) ? userState : isPending;
+                const mobileCardHTML = `
+                    <td class="mobile-only" colspan="10">
+                        <div style="font-family: var(--font-mono); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; background: var(--bg-card); box-shadow: var(--shadow-sm); margin-bottom: 0;">
+                            <!-- Accordion Header -->
+                            <div onclick="window.toggleManualAccordion('${mcardId}')" style="display:flex; align-items:center; justify-content:space-between; padding:0.6rem 0.75rem; cursor:pointer; background: ${isPending ? 'rgba(245,158,11,0.05)' : 'var(--bg-tertiary)'}; border-bottom: 1px solid var(--border-color); user-select:none;">
+                                <div style="display:flex; align-items:center; gap:0.5rem; min-width:0; flex:1;">
+                                    <span style="font-size:0.75rem; font-weight:700; color:var(--text-primary); white-space:nowrap;">#${trade.id}</span>
+                                    ${statusBadge}
+                                    <span style="font-size:0.68rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:120px;" title="${petalSym}">${petalSym.replace('GOLDPETAL','PETAL').replace('GOLDM','M')}</span>
+                                </div>
+                                <div style="display:flex; align-items:center; gap:0.4rem; flex-shrink:0;">
+                                    <span style="font-size:0.72rem;">${pnlContent}</span>
+                                    <span id="arr-${mcardId}" class="macc-arr" style="font-size:0.65rem; color:var(--text-muted); transition:transform 0.2s; display:inline-block; transform:${isOpen ? 'rotate(180deg)' : 'rotate(0deg)'};">▼</span>
+                                </div>
+                            </div>
+                            <!-- Accordion Body -->
+                            <div id="${mcardId}" style="display:${isOpen ? 'block' : 'none'}; padding:0.65rem 0.75rem;">
+                                <div style="margin-bottom:0.6rem; line-height:1.5; font-size:0.78rem; color:var(--text-secondary);">
+                                    <div><strong style="color:var(--text-muted); font-size:0.65rem;">LEG 1</strong></div>
+                                    <div style="color:var(--text-primary);">${petalSym}</div>
+                                    <div style="margin-top:0.2rem;"><strong style="color:var(--text-muted); font-size:0.65rem;">LEG 2</strong></div>
+                                    <div style="color:var(--text-primary);">${miniSym}</div>
+                                </div>
+                                <div style="border:1px solid var(--border-color); border-radius:6px; overflow:hidden; margin-bottom:0.6rem;">
+                                    <div style="display:flex; justify-content:space-between; font-size:0.73rem; padding:0.3rem 0.5rem; border-bottom:1px solid var(--border-color); background:var(--bg-tertiary);">
+                                        <span style="color:var(--text-muted);">QTY</span>
+                                        <strong style="color:var(--text-primary);">${trade.quantity}</strong>
+                                    </div>
+                                    <div style="display:flex; justify-content:space-between; font-size:0.73rem; padding:0.3rem 0.5rem; border-bottom:1px solid var(--border-color);">
+                                        <span style="color:var(--text-muted);">TARGET DIFF</span>
+                                        <span style="color:var(--text-primary); text-align:right;">${triggerColContent}</span>
+                                    </div>
+                                    <div style="display:flex; justify-content:space-between; font-size:0.73rem; padding:0.3rem 0.5rem; border-bottom:1px solid var(--border-color); background:var(--bg-tertiary);">
+                                        <span style="color:var(--text-muted);">PETAL PRICE</span>
+                                        <strong style="color:var(--text-primary);">₹${trade.petal_entry_price || '0.00'}</strong>
+                                    </div>
+                                    <div style="display:flex; justify-content:space-between; font-size:0.73rem; padding:0.3rem 0.5rem;">
+                                        <span style="color:var(--text-muted);">MINI PRICE</span>
+                                        <strong style="color:var(--text-primary);">₹${trade.mini_entry_price || '0.00'}</strong>
+                                    </div>
+                                </div>
+                                <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.73rem;">
+                                    <div style="color:var(--text-muted);">↕ <strong style="color:var(--text-primary); text-transform:uppercase;">${trade.direction}</strong> &nbsp;·&nbsp; ${tradeTime}</div>
+                                    ${actionBtn}
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                `;
+
+                tr.innerHTML = `
+                    <td data-label="ID" class="font-mono desktop-only">${trade.id}</td>
+                    <td data-label="Time" class="desktop-only">${tradeTime}</td>
+                    <td data-label="Symbols" class="desktop-only">${symbolsContent}</td>
+                    <td data-label="Direction" class="desktop-only"><strong>${trade.direction}</strong></td>
+                    <td data-label="Qty" class="font-mono desktop-only">${trade.quantity}</td>
+                    <td data-label="Trigger Diff" class="desktop-only">${triggerColContent}</td>
+                    <td data-label="Status" class="desktop-only">${statusBadge}</td>
+                    <td data-label="Prices" class="desktop-only">${pricesContent}</td>
+                    <td data-label="Live P&L" class="desktop-only">${pnlContent}</td>
+                    <td data-label="Action" class="desktop-only" style="text-align: right; padding-right: 1.5rem;">${actionBtn}</td>
+                    ${mobileCardHTML}
+                `;
+                
+                manualTradesBody.appendChild(tr);
+            });
+
+            // Notice for UI closed trades limit
+            if (closedManual.length > 5) {
+                const noticeTr = document.createElement("tr");
+                noticeTr.innerHTML = `
+                    <td colspan="10" style="text-align: center; color: var(--text-muted); font-size: 0.72rem; padding: 0.6rem; background: rgba(255,255,255,0.01); border-top: 1px dashed var(--border-color);">
+                        ℹ️ Showing latest 5 of ${closedManual.length} closed orders. Full trade history is available via <strong>Export All Trades (CSV)</strong>.
+                    </td>
+                `;
+                manualTradesBody.appendChild(noticeTr);
+            }
+        }
     }
 
-    // Render Active Bot Instances table
+    // Render Active Grid Bot Instances Cards (Zero Horizontal Scroll)
     const taConfigs = data.ta_configs || [];
     window.taConfigs = taConfigs; // Store globally
     if (!taConfigsBody) {
         // Guard
     } else if (taConfigs.length === 0) {
-        taConfigsBody.innerHTML = `<tr><td colspan="9" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No bot instances configured. Set parameters above and click "Add Bot Instance".</td></tr>`;
+        taConfigsBody.innerHTML = `<div class="empty-table" style="text-align: center; padding: 1.25rem 0.5rem; color: var(--text-muted); font-size: 0.74rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px;">No bot instances configured. Set parameters above and click "Add Bot Instance".</div>`;
     } else {
         taConfigsBody.innerHTML = "";
         taConfigs.forEach((config, index) => {
-            const tr = document.createElement("tr");
-            tr.style.borderBottom = "1px solid rgba(255,255,255,0.02)";
-            
-            // Resolve Month Pair Name
             let monthPairName = "Unknown Pair";
             if (data.month_master && data.month_master[config.month_idx]) {
                 const m = data.month_master[config.month_idx];
@@ -739,35 +907,121 @@ function updateDashboard(data) {
                 </label>
             `;
             
-            tr.innerHTML = `
-                <td style="padding: 0.5rem; font-size: 0.75rem; font-weight: 600;">${monthPairName}</td>
-                <td style="padding: 0.5rem; font-size: 0.75rem;"><strong>${config.direction}</strong></td>
-                <td class="font-mono" style="padding: 0.5rem; font-size: 0.75rem;">${config.entry_diff}</td>
-                <td class="font-mono" style="padding: 0.5rem; font-size: 0.75rem;">${config.averaging_step}</td>
-                <td class="font-mono" style="padding: 0.5rem; font-size: 0.75rem;">${config.exit_gap}</td>
-                <td class="font-mono" style="padding: 0.5rem; font-size: 0.75rem;">${config.quantity}</td>
-                <td style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-secondary);">${config.paper_mode ? "Paper" : "Real"}</td>
-                <td style="padding: 0.5rem; text-align: center;">${statusToggle}</td>
-                <td style="padding: 0.5rem; text-align: right; padding-right: 1.5rem;">
-                    <button class="action-btn exit-button" onclick="removeTaConfig(${index})" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0; background: #ef4444;">Remove</button>
-                </td>
+            const card = document.createElement("div");
+            card.className = "bot-instance-card";
+            card.style.cssText = "background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.38rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03); width: 100%; box-sizing: border-box;";
+
+            card.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.45rem;">
+                        <strong style="font-size: 0.76rem; color: var(--text-primary); font-family: var(--font-mono);">${monthPairName}</strong>
+                        <span style="font-size: 0.62rem; padding: 1px 5px; border-radius: 3px; font-weight: 700; background: ${config.paper_mode ? 'rgba(59,130,246,0.1)' : 'rgba(239,68,68,0.1)'}; color: ${config.paper_mode ? '#3b82f6' : '#ef4444'};">${config.paper_mode ? "PAPER" : "REAL"}</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        ${statusToggle}
+                        <button class="action-btn exit-button" onclick="removeTaConfig(${index})" style="padding: 0.18rem 0.45rem; font-size: 0.65rem; min-height: unset; margin: 0; background: #ef4444; border-radius: 4px; border: none; cursor: pointer; color: white;" title="Remove this bot">🗑️</button>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; background: var(--bg-tertiary); padding: 0.35rem 0.5rem; border-radius: 5px; border: 1px solid var(--border-color); font-family: var(--font-mono);">
+                    <div><span style="color: var(--text-muted);">Dir:</span> <strong style="color: ${config.direction === 'Expansion' ? '#059669' : '#2563eb'};">${config.direction}</strong></div>
+                    <div><span style="color: var(--text-muted);">Entry:</span> <strong>${config.entry_diff}</strong></div>
+                    <div><span style="color: var(--text-muted);">Step:</span> <strong>${config.averaging_step}</strong></div>
+                    <div><span style="color: var(--text-muted);">Gap:</span> <strong>${config.exit_gap}</strong></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; font-family: var(--font-mono); padding: 0 0.1rem;">
+                    <span>Qty: <strong style="color: #2563eb;">${config.quantity} Lots</strong></span>
+                    <span>Max Orders: <strong>${config.max_orders || 5}</strong></span>
+                </div>
             `;
-            taConfigsBody.appendChild(tr);
+            taConfigsBody.appendChild(card);
+        });
+    }
+
+    // Render Active Trade Automation with Lots instances Cards (Zero Horizontal Scroll)
+    const taLotsConfigs = data.ta_lots_configs || [];
+    window.taLotsConfigs = taLotsConfigs; // Store globally
+    if (!taLotsConfigsBody) {
+        // Guard
+    } else if (taLotsConfigs.length === 0) {
+        taLotsConfigsBody.innerHTML = `<div class="empty-table" style="text-align: center; padding: 1.25rem 0.5rem; color: var(--text-muted); font-size: 0.74rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px;">No lots bot instances configured. Set parameters above and click "Add Bot Instance (Lots)".</div>`;
+    } else {
+        taLotsConfigsBody.innerHTML = "";
+        taLotsConfigs.forEach((config, index) => {
+            let monthPairName = "Unknown Pair";
+            if (data.month_master && data.month_master[config.month_idx]) {
+                const m = data.month_master[config.month_idx];
+                monthPairName = `${m.petal_symbol} / ${m.mini_symbol}`;
+            }
+            
+            const isEnabled = config.enabled;
+            const statusToggle = `
+                <label class="switch">
+                    <input type="checkbox" onchange="toggleTaLotsConfig(${index}, this.checked)" ${isEnabled ? "checked" : ""}>
+                    <span class="slider"></span>
+                </label>
+            `;
+            
+            const lotsStr = Array.isArray(config.lots_list) ? config.lots_list.join(", ") : (config.lots_str || "--");
+            const levelsCount = Array.isArray(config.lots_list) ? config.lots_list.length : "Multi";
+
+            const card = document.createElement("div");
+            card.className = "bot-instance-card";
+            card.style.cssText = "background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.38rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03); width: 100%; box-sizing: border-box;";
+
+            card.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.45rem;">
+                        <strong style="font-size: 0.76rem; color: var(--text-primary); font-family: var(--font-mono);">${monthPairName}</strong>
+                        <span style="font-size: 0.62rem; padding: 1px 5px; border-radius: 3px; font-weight: 700; background: ${config.paper_mode ? 'rgba(59,130,246,0.1)' : 'rgba(239,68,68,0.1)'}; color: ${config.paper_mode ? '#3b82f6' : '#ef4444'};">${config.paper_mode ? "PAPER" : "REAL"}</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.35rem;">
+                        <button class="metallic-button" onclick="openEditTaLotsConfigModal(${index})" style="padding: 0.18rem 0.45rem; font-size: 0.65rem; min-height: unset; margin: 0; background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); border-radius: 4px; cursor: pointer; font-weight: 600;" title="Edit this lots bot instance">✏️ Edit</button>
+                        ${statusToggle}
+                        <button class="action-btn exit-button" onclick="removeTaLotsConfig(${index})" style="padding: 0.18rem 0.45rem; font-size: 0.65rem; min-height: unset; margin: 0; background: #ef4444; border-radius: 4px; border: none; cursor: pointer; color: white;" title="Remove this bot">🗑️</button>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; background: var(--bg-tertiary); padding: 0.35rem 0.5rem; border-radius: 5px; border: 1px solid var(--border-color); font-family: var(--font-mono);">
+                    <div><span style="color: var(--text-muted);">Dir:</span> <strong style="color: ${config.direction === 'Expansion' ? '#059669' : '#2563eb'};">${config.direction}</strong></div>
+                    <div><span style="color: var(--text-muted);">Entry:</span> <strong>${config.entry_diff}</strong></div>
+                    <div><span style="color: var(--text-muted);">Step:</span> <strong>${config.averaging_step}</strong></div>
+                    <div><span style="color: var(--text-muted);">Gap:</span> <strong>${config.exit_gap}</strong></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; font-family: var(--font-mono); padding: 0 0.1rem;">
+                    <span>Lots Ladder: <strong style="color: #d97706;">${lotsStr}</strong></span>
+                    <span style="color: var(--text-muted); font-size: 0.66rem;">(${levelsCount} Levels)</span>
+                </div>
+            `;
+            taLotsConfigsBody.appendChild(card);
         });
     }
 
     // Render Trade Automation Trades Table
     const taTrades = data.ta_trades || [];
+    const taSummaryEl = document.getElementById('ta-trades-summary');
+    if (taSummaryEl) {
+        let taActive = 0, taPending = 0, taClosed = 0;
+        taTrades.forEach(t => {
+            if (t.status === 'Open' || !t.status) taActive++;
+            else if (t.status === 'Pending') taPending++;
+            else taClosed++;
+        });
+        taSummaryEl.innerHTML = `
+            <div class="summary-item">Active <strong>${taActive}</strong></div>
+            <div class="summary-item">Pending <strong>${taPending}</strong></div>
+            <div class="summary-item">Closed <strong>${taClosed}</strong></div>
+        `;
+    }
+
     if (!taTradesBody) {
         // Guard
     } else if (taTrades.length === 0) {
         taTradesBody.innerHTML = `<tr><td colspan="10" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No automated trades recorded. Select a month and enable automation.</td></tr>`;
     } else {
         taTradesBody.innerHTML = "";
-        // Optimize: Show all Open trades, and only last 15 closed/completed trades to prevent DOM rendering lag
+        // Point 5: Show all Open trades, and strictly latest 5 closed/completed trades in UI
         const openTa = taTrades.filter(t => t.status === "Open" || !t.status);
         const closedTa = taTrades.filter(t => t.status !== "Open" && t.status);
-        const limitedClosedTa = closedTa.slice(-15);
+        const limitedClosedTa = closedTa.slice(-5);
         const taTradesToRender = [...openTa, ...limitedClosedTa];
 
         taTradesToRender.forEach(trade => {
@@ -786,12 +1040,25 @@ function updateDashboard(data) {
             
             const entrySpreadVal = trade.entry_spread !== undefined ? parseFloat(trade.entry_spread).toFixed(2) : "--";
             let spreadDisplay = "";
+            let currentExitGap = 100.0;
+            if (trade.exit_gap !== undefined && trade.exit_gap !== null) {
+                currentExitGap = parseFloat(trade.exit_gap);
+            } else if (Array.isArray(data.ta_configs) && Array.isArray(data.month_master)) {
+                const matchingConfig = data.ta_configs.find(cfg => {
+                    const mm = data.month_master[cfg.month_idx];
+                    return mm && mm.petal_symbol === trade.petal_symbol && mm.mini_symbol === trade.mini_symbol;
+                });
+                if (matchingConfig && matchingConfig.exit_gap !== undefined && matchingConfig.exit_gap !== null) {
+                    currentExitGap = parseFloat(matchingConfig.exit_gap);
+                }
+            }
+
             if (status === "Open") {
-                const targetExitSpread = parseFloat(trade.entry_spread) + (trade.direction === "Expansion" ? (data.ta_exit_gap || 100.0) : -(data.ta_exit_gap || 100.0));
+                const targetExitSpread = parseFloat(trade.entry_spread) + (trade.direction === "Expansion" ? currentExitGap : -currentExitGap);
                 spreadDisplay = `
                     <div style="font-size: 0.72rem; line-height: 1.4;">
                         <div>Ent: <strong class="font-mono">${entrySpreadVal}</strong></div>
-                        <div style="color: var(--text-muted);">Tgt: <span class="font-mono">${targetExitSpread.toFixed(2)}</span></div>
+                        <div style="color: var(--text-muted);">Tgt: <span class="font-mono">${targetExitSpread.toFixed(2)}</span> <small style="color: #60a5fa; font-size: 0.65rem;">(Gap: ${currentExitGap})</small></div>
                     </div>
                 `;
             } else {
@@ -826,20 +1093,26 @@ function updateDashboard(data) {
                 `;
             }
             
+            // Entry/Exit Timing (replaces P&L column)
             let pnlContent = "--";
+            const taEntryDate = trade.entry_date ? trade.entry_date.replace(/^\d{4}-/, '').replace('-', '/') : "";
+            const taEntryTime = trade.entry_time || "--";
             if (status === "Open") {
-                const unrealizedPnl = trade.unrealized_pnl || 0.0;
-                const pnlClass = unrealizedPnl >= 0 ? "pnl-profit" : "pnl-loss";
-                pnlContent = `<strong class="${pnlClass}" style="font-family: var(--font-mono);">${unrealizedPnl >= 0 ? "+" : ""}${unrealizedPnl.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>`;
+                pnlContent = `<div style="font-size:0.7rem;line-height:1.45;"><div style="color:var(--text-muted);font-size:0.62rem;">ENTRY</div><div style="color:#34d399;font-family:var(--font-mono);">${taEntryDate} ${taEntryTime}</div><div style="color:var(--text-muted);font-size:0.62rem;margin-top:0.15rem;">EXIT</div><div style="color:#f59e0b;">Active ⬆</div></div>`;
             } else {
-                const realizedPnl = trade.pnl || 0.0;
-                const pnlClass = realizedPnl >= 0 ? "pnl-profit" : "pnl-loss";
-                pnlContent = `<span class="${pnlClass}" style="font-family: var(--font-mono);">${realizedPnl >= 0 ? "+" : ""}${realizedPnl.toLocaleString('en-IN', { minimumFractionDigits: 2 })} (Net)</span>`;
+                const taExitDate = trade.exit_date ? trade.exit_date.replace(/^\d{4}-/, '').replace('-', '/') : "";
+                const taExitTime = trade.exit_time || "--";
+                pnlContent = `<div style="font-size:0.7rem;line-height:1.45;"><div style="color:var(--text-muted);font-size:0.62rem;">ENTRY</div><div style="color:var(--text-secondary);font-family:var(--font-mono);">${taEntryDate} ${taEntryTime}</div><div style="color:var(--text-muted);font-size:0.62rem;margin-top:0.15rem;">EXIT</div><div style="color:#94a3b8;font-family:var(--font-mono);">${taExitDate} ${taExitTime}</div></div>`;
             }
             
+            // Point 1: Remove accidental exit button on Open trades; preserve Target Editing
             let actionBtn = "";
             if (status === "Open") {
-                actionBtn = `<button class="action-btn exit-button" onclick="exitTaTrade(${trade.id})" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0;">Square Off</button>`;
+                actionBtn = `
+                    <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
+                        <button class="metallic-button" onclick="openEditTaTradeModal(${trade.id}, ${currentExitGap}, ${parseFloat(trade.entry_spread || 0)}, '${trade.direction}', 'ta')" style="padding: 0.25rem 0.5rem; font-size: 0.68rem; min-height: unset; margin: 0; background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); border-radius: 4px; cursor: pointer; font-weight: 600;" title="Edit Target Gap / Target Spread for this trade">✏️ Edit Tgt</button>
+                    </div>
+                `;
             } else {
                 actionBtn = `<button class="metallic-button" onclick="dismissTaTrade(${trade.id})" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0; background: rgba(255,255,255,0.03); color: var(--text-muted);">Dismiss</button>`;
             }
@@ -851,21 +1124,275 @@ function updateDashboard(data) {
                 </div>
             `;
             
+            // Point 4: Persist accordion state across WebSocket ticks
+            const tacardId = `ta-card-${trade.id}`;
+            const userTaState = (window.taAccordionState && window.taAccordionState[tacardId] !== undefined)
+                ? window.taAccordionState[tacardId]
+                : undefined;
+            const taIsOpen = (userTaState !== undefined) ? userTaState : (status === 'Open');
+            const mobileCardHTML = `
+                <td class="mobile-only" colspan="10">
+                    <div style="font-family: var(--font-mono); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; background: var(--bg-card); box-shadow: var(--shadow-sm); margin-bottom: 0;">
+                        <!-- Accordion Header -->
+                        <div onclick="window.toggleTaAccordion('${tacardId}')" style="display:flex; align-items:center; justify-content:space-between; padding:0.6rem 0.75rem; cursor:pointer; background:${status==='Open' ? 'rgba(16,185,129,0.05)' : 'var(--bg-tertiary)'}; border-bottom:1px solid var(--border-color); user-select:none;">
+                            <div style="display:flex; align-items:center; gap:0.5rem; min-width:0; flex:1;">
+                                <span style="font-size:0.75rem; font-weight:700; color:var(--text-primary); white-space:nowrap;">#${trade.id}</span>
+                                ${statusBadge}
+                                <span style="font-size:0.68rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px;" title="${trade.petal_symbol}">${trade.petal_symbol.replace('GOLDPETAL','PETAL')}</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:0.4rem; flex-shrink:0;">
+                                <span style="font-size:0.72rem;">${pnlContent}</span>
+                                <span id="arr-${tacardId}" class="tacc-arr" style="font-size:0.65rem; color:var(--text-muted); transition:transform 0.2s; display:inline-block; transform:${taIsOpen ? 'rotate(180deg)' : 'rotate(0deg)'};">▼</span>
+                            </div>
+                        </div>
+                        <!-- Accordion Body -->
+                        <div id="${tacardId}" style="display:${taIsOpen ? 'block' : 'none'}; padding:0.65rem 0.75rem;">
+                            <div style="margin-bottom:0.6rem; font-size:0.78rem; color:var(--text-secondary); line-height:1.6;">
+                                <div><strong style="color:var(--text-muted); font-size:0.65rem;">LEG 1</strong> &nbsp;<span style="color:var(--text-primary);">${trade.petal_symbol}</span></div>
+                                <div><strong style="color:var(--text-muted); font-size:0.65rem;">LEG 2</strong> &nbsp;<span style="color:var(--text-primary);">${trade.mini_symbol}</span></div>
+                            </div>
+                            <div style="border:1px solid var(--border-color); border-radius:6px; overflow:hidden; margin-bottom:0.6rem;">
+                                <div style="display:flex; justify-content:space-between; font-size:0.73rem; padding:0.3rem 0.5rem; border-bottom:1px solid var(--border-color); background:var(--bg-tertiary);">
+                                    <span style="color:var(--text-muted);">QTY</span>
+                                    <strong style="color:var(--text-primary);">${trade.quantity}</strong>
+                                </div>
+                                <div style="display:flex; justify-content:space-between; font-size:0.73rem; padding:0.3rem 0.5rem; border-bottom:1px solid var(--border-color);">
+                                    <span style="color:var(--text-muted);">ENT / TGT DIFF</span>
+                                    <span style="color:var(--text-primary); text-align:right;">${spreadDisplay}</span>
+                                </div>
+                                <div style="display:flex; justify-content:space-between; font-size:0.73rem; padding:0.3rem 0.5rem; border-bottom:1px solid var(--border-color); background:var(--bg-tertiary);">
+                                    <span style="color:var(--text-muted);">PETAL PRICE</span>
+                                    <strong style="color:var(--text-primary);">₹${trade.petal_entry_price || '0.00'}</strong>
+                                </div>
+                                <div style="display:flex; justify-content:space-between; font-size:0.73rem; padding:0.3rem 0.5rem;">
+                                    <span style="color:var(--text-muted);">MINI PRICE</span>
+                                    <strong style="color:var(--text-primary);">₹${trade.mini_entry_price || '0.00'}</strong>
+                                </div>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.73rem;">
+                                <div style="color:var(--text-muted);">↕ <strong style="color:var(--text-primary); text-transform:uppercase;">${trade.direction}</strong></div>
+                                ${actionBtn}
+                            </div>
+                        </div>
+                    </div>
+                </td>
+            `;
+
             tr.innerHTML = `
-                <td class="font-mono" style="padding: 0.5rem; font-size: 0.75rem;">${trade.id}</td>
-                <td style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-secondary);">${trade.entry_time}</td>
-                <td style="padding: 0.5rem;">${symbolsContent}</td>
-                <td style="padding: 0.5rem; font-size: 0.75rem;"><strong>${trade.direction}</strong></td>
-                <td class="font-mono" style="padding: 0.5rem; font-size: 0.75rem;">${trade.quantity}</td>
-                <td style="padding: 0.5rem;">${spreadDisplay}</td>
-                <td style="padding: 0.5rem;">${statusBadge}</td>
-                <td class="font-mono" style="padding: 0.5rem;">${pricesContent}</td>
-                <td style="padding: 0.5rem;">${pnlContent}</td>
-                <td style="padding: 0.5rem; text-align: right; padding-right: 1.5rem;">${actionBtn}</td>
+                <td data-label="Month Pair" class="font-mono desktop-only" style="padding: 0.5rem; font-size: 0.75rem;">${trade.id}</td>
+                <td data-label="Time" class="desktop-only" style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-secondary);">${trade.entry_time}</td>
+                <td data-label="Symbols" class="desktop-only" style="padding: 0.5rem;">${symbolsContent}</td>
+                <td data-label="Direction" class="desktop-only" style="padding: 0.5rem; font-size: 0.75rem;"><strong>${trade.direction}</strong></td>
+                <td data-label="Qty" class="font-mono desktop-only" style="padding: 0.5rem; font-size: 0.75rem;">${trade.quantity}</td>
+                <td data-label="Entry Diff" class="desktop-only" style="padding: 0.5rem;">${spreadDisplay}</td>
+                <td data-label="Status" class="desktop-only" style="padding: 0.5rem;">${statusBadge}</td>
+                <td data-label="Execution Prices" class="font-mono desktop-only" style="padding: 0.5rem;">${pricesContent}</td>
+                <td data-label="P&L (Net)" class="desktop-only" style="padding: 0.5rem;">${pnlContent}</td>
+                <td data-label="Action" class="desktop-only" style="padding: 0.5rem; text-align: right; padding-right: 1.5rem;">${actionBtn}</td>
+                ${mobileCardHTML}
             `;
             
             taTradesBody.appendChild(tr);
         });
+
+        // Point 5: Notice for UI closed TA trades limit
+        if (closedTa.length > 5) {
+            const noticeTr = document.createElement("tr");
+            noticeTr.innerHTML = `
+                <td colspan="10" style="text-align: center; color: var(--text-muted); font-size: 0.72rem; padding: 0.6rem; background: rgba(255,255,255,0.01); border-top: 1px dashed var(--border-color);">
+                    ℹ️ Showing latest 5 of ${closedTa.length} closed automated trades. Full trade history is available via <strong>Export All Trades (CSV)</strong>.
+                </td>
+            `;
+            taTradesBody.appendChild(noticeTr);
+        }
+    }
+
+    // Render Trade Automation with Lots Trades Table
+    const taLotsTrades = data.ta_lots_trades || [];
+    if (!taLotsTradesBody) {
+        // Guard
+    } else if (taLotsTrades.length === 0) {
+        taLotsTradesBody.innerHTML = `<tr><td colspan="10" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No automated lots trades recorded. Configure a lots bot instance above.</td></tr>`;
+    } else {
+        taLotsTradesBody.innerHTML = "";
+        const openLots = taLotsTrades.filter(t => t.status === "Open" || !t.status);
+        const closedLots = taLotsTrades.filter(t => t.status !== "Open" && t.status);
+        const limitedClosedLots = closedLots.slice(-5);
+        const lotsTradesToRender = [...openLots, ...limitedClosedLots];
+
+        lotsTradesToRender.forEach(trade => {
+            const tr = document.createElement("tr");
+            tr.style.borderBottom = "1px solid rgba(255,255,255,0.02)";
+            
+            let statusBadge = "";
+            const status = trade.status || "Open";
+            if (status === "Open") {
+                statusBadge = `<span class="badge-open" style="background-color: rgba(52,211,153,0.15); color: #34d399; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; border: 1px solid rgba(52,211,153,0.25);">OPEN</span>`;
+            } else if (status === "Closed" || status === "Completed") {
+                statusBadge = `<span class="badge-closed" style="background-color: rgba(148,163,184,0.15); color: #94a3b8; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; border: 1px solid rgba(148,163,184,0.25);">CLOSED</span>`;
+            } else {
+                statusBadge = `<span class="badge-failed" style="background-color: rgba(239,68,68,0.15); color: #ef4444; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; border: 1px solid rgba(239,68,68,0.25);">${status.toUpperCase()}</span>`;
+            }
+            
+            const entrySpreadVal = trade.entry_spread !== undefined ? parseFloat(trade.entry_spread).toFixed(2) : "--";
+            let spreadDisplay = "";
+            const currentExitGap = trade.exit_gap !== undefined ? parseFloat(trade.exit_gap) : 100.0;
+
+            if (status === "Open") {
+                const targetExitSpread = parseFloat(trade.entry_spread) + (trade.direction === "Expansion" ? currentExitGap : -currentExitGap);
+                spreadDisplay = `
+                    <div style="font-size: 0.72rem; line-height: 1.4;">
+                        <div>Ent: <strong class="font-mono">${entrySpreadVal}</strong></div>
+                        <div style="color: var(--text-muted);">Tgt: <span class="font-mono">${targetExitSpread.toFixed(2)}</span> <small style="color: #60a5fa; font-size: 0.65rem;">(Gap: ${currentExitGap})</small></div>
+                    </div>
+                `;
+            } else {
+                const exitSpreadVal = trade.actual_exit_spread !== undefined ? parseFloat(trade.actual_exit_spread).toFixed(2) : (trade.exit_spread !== undefined ? parseFloat(trade.exit_spread).toFixed(2) : "--");
+                spreadDisplay = `
+                    <div style="font-size: 0.72rem; line-height: 1.4;">
+                        <div>Ent: <strong class="font-mono">${entrySpreadVal}</strong></div>
+                        <div style="color: #34d399;">Exit: <strong class="font-mono">${exitSpreadVal}</strong></div>
+                    </div>
+                `;
+            }
+            
+            const petalEntry = trade.petal_entry_price || 0.0;
+            const miniEntry = trade.mini_entry_price || 0.0;
+            const petalExit = trade.petal_exit_price || 0.0;
+            const miniExit = trade.mini_exit_price || 0.0;
+            
+            let pricesContent = "";
+            if (status === "Open") {
+                pricesContent = `
+                    <div style="font-size: 0.72rem; line-height: 1.4;">
+                        <div>P: <strong>${petalEntry.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></div>
+                        <div>M: <strong>${miniEntry.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></div>
+                    </div>
+                `;
+            } else {
+                pricesContent = `
+                    <div style="font-size: 0.72rem; line-height: 1.4;">
+                        <div>Ent: P:${petalEntry.toLocaleString('en-IN', { minimumFractionDigits: 2 })} / M:${miniEntry.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+                        <div style="color: #34d399;">Exit: P:${petalExit.toLocaleString('en-IN', { minimumFractionDigits: 2 })} / M:${miniExit.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+                    </div>
+                `;
+            }
+            
+            // Entry/Exit Timing (replaces P&L column)
+            let pnlContent = "--";
+            const lotsEntryDate = trade.entry_date ? trade.entry_date.replace(/^\d{4}-/, '').replace('-', '/') : "";
+            const lotsEntryTime = trade.entry_time || "--";
+            if (status === "Open") {
+                pnlContent = `<div style="font-size:0.7rem;line-height:1.45;"><div style="color:var(--text-muted);font-size:0.62rem;">ENTRY</div><div style="color:#34d399;font-family:var(--font-mono);">${lotsEntryDate} ${lotsEntryTime}</div><div style="color:var(--text-muted);font-size:0.62rem;margin-top:0.15rem;">EXIT</div><div style="color:#f59e0b;">Active ⬆</div></div>`;
+            } else {
+                const lotsExitDate = trade.exit_date ? trade.exit_date.replace(/^\d{4}-/, '').replace('-', '/') : "";
+                const lotsExitTime = trade.exit_time || "--";
+                pnlContent = `<div style="font-size:0.7rem;line-height:1.45;"><div style="color:var(--text-muted);font-size:0.62rem;">ENTRY</div><div style="color:var(--text-secondary);font-family:var(--font-mono);">${lotsEntryDate} ${lotsEntryTime}</div><div style="color:var(--text-muted);font-size:0.62rem;margin-top:0.15rem;">EXIT</div><div style="color:#94a3b8;font-family:var(--font-mono);">${lotsExitDate} ${lotsExitTime}</div></div>`;
+            }
+            
+            let actionBtn = "";
+            if (status === "Open") {
+                const lotsExitGapVal = trade.exit_gap !== undefined ? parseFloat(trade.exit_gap) : 100.0;
+                actionBtn = `
+                    <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
+                        <button class="metallic-button" onclick="openEditTaTradeModal(${trade.id}, ${lotsExitGapVal}, ${parseFloat(trade.entry_spread || 0)}, '${trade.direction}', 'lots')" style="padding: 0.25rem 0.5rem; font-size: 0.68rem; min-height: unset; margin: 0; background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); border-radius: 4px; cursor: pointer; font-weight: 600;" title="Edit Target Gap for this Lots trade">✏️ Edit Tgt</button>
+                    </div>
+                `;
+            } else {
+                actionBtn = `<button class="metallic-button" onclick="dismissTaLotsTrade(${trade.id})" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; min-height: unset; margin: 0; background: rgba(255,255,255,0.03); color: var(--text-muted);">Dismiss</button>`;
+            }
+            
+            const symbolsContent = `
+                <div style="font-size: 0.7rem; line-height: 1.3;">
+                    <div>L1: <strong class="font-mono" style="color: var(--text-primary);">${trade.petal_symbol}</strong></div>
+                    <div>L2: <strong class="font-mono" style="color: var(--text-secondary);">${trade.mini_symbol}</strong></div>
+                </div>
+            `;
+            
+            const orderLotsBadge = `
+                <div style="font-size: 0.72rem; line-height: 1.3;">
+                    <span style="font-weight: 700; color: #f59e0b;">Order #${trade.order_index || 1}</span>
+                    <span style="color: var(--text-muted);">/ ${trade.total_orders || 1}</span>
+                    <div><strong style="color: #38bdf8;">${trade.quantity || 1} ${(trade.quantity || 1) === 1 ? 'Lot' : 'Lots'}</strong></div>
+                </div>
+            `;
+
+            // Responsive Mobile Accordion Card for Lots Trade
+            const talotscardId = `ta-lots-card-${trade.id}`;
+            const userTaLotsState = (window.taLotsAccordionState && window.taLotsAccordionState[talotscardId] !== undefined)
+                ? window.taLotsAccordionState[talotscardId]
+                : undefined;
+            const taLotsIsOpen = (userTaLotsState !== undefined) ? userTaLotsState : (status === 'Open');
+            const mobileCardHTML = `
+                <td class="mobile-only" colspan="10">
+                    <div style="font-family: var(--font-mono); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; background: var(--bg-card); box-shadow: var(--shadow-sm); margin-bottom: 0;">
+                        <!-- Accordion Header -->
+                        <div onclick="window.toggleTaLotsAccordion('${talotscardId}')" style="display:flex; align-items:center; justify-content:space-between; padding:0.6rem 0.75rem; cursor:pointer; background:${status==='Open' ? 'rgba(245,158,11,0.05)' : 'var(--bg-tertiary)'}; border-bottom:1px solid var(--border-color); user-select:none;">
+                            <div style="display:flex; align-items:center; gap:0.5rem; min-width:0; flex:1;">
+                                <span style="font-size:0.75rem; font-weight:700; color:var(--text-primary); white-space:nowrap;">#${trade.id}</span>
+                                ${statusBadge}
+                                <span style="font-size:0.68rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px;" title="${trade.petal_symbol}">${trade.petal_symbol.replace('GOLDPETAL','PETAL')}</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:0.4rem; flex-shrink:0;">
+                                <span style="font-size:0.72rem;">${pnlContent}</span>
+                                <span id="arr-${talotscardId}" class="tacc-arr" style="font-size:0.65rem; color:var(--text-muted); transition:transform 0.2s; display:inline-block; transform:${taLotsIsOpen ? 'rotate(180deg)' : 'rotate(0deg)'};">▼</span>
+                            </div>
+                        </div>
+                        <!-- Accordion Body -->
+                        <div id="${talotscardId}" style="display:${taLotsIsOpen ? 'block' : 'none'}; padding:0.65rem 0.75rem;">
+                            <div style="margin-bottom:0.6rem; font-size:0.78rem; color:var(--text-secondary); line-height:1.6;">
+                                <div><strong style="color:var(--text-muted); font-size:0.65rem;">LEG 1</strong> &nbsp;<span style="color:var(--text-primary);">${trade.petal_symbol}</span></div>
+                                <div><strong style="color:var(--text-muted); font-size:0.65rem;">LEG 2</strong> &nbsp;<span style="color:var(--text-primary);">${trade.mini_symbol}</span></div>
+                            </div>
+                            <div style="border:1px solid var(--border-color); border-radius:6px; overflow:hidden; margin-bottom:0.6rem;">
+                                <div style="display:flex; justify-content:space-between; font-size:0.73rem; padding:0.3rem 0.5rem; border-bottom:1px solid var(--border-color); background:var(--bg-tertiary);">
+                                    <span style="color:var(--text-muted);">ORDER / LOTS</span>
+                                    <strong style="color:#f59e0b;">Order #${trade.order_index || 1} (${trade.quantity || 1} ${(trade.quantity || 1) === 1 ? 'Lot' : 'Lots'})</strong>
+                                </div>
+                                <div style="display:flex; justify-content:space-between; font-size:0.73rem; padding:0.3rem 0.5rem; border-bottom:1px solid var(--border-color);">
+                                    <span style="color:var(--text-muted);">SPREAD</span>
+                                    <span style="color:var(--text-primary); text-align:right;">${spreadDisplay}</span>
+                                </div>
+                                <div style="display:flex; justify-content:space-between; font-size:0.73rem; padding:0.3rem 0.5rem; background:var(--bg-tertiary);">
+                                    <span style="color:var(--text-muted);">PRICES</span>
+                                    <span style="color:var(--text-primary); text-align:right;">${pricesContent}</span>
+                                </div>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.73rem;">
+                                <div style="color:var(--text-muted);">↕ <strong style="color:var(--text-primary); text-transform:uppercase;">${trade.direction}</strong> &nbsp;·&nbsp; ${trade.entry_time}</div>
+                                ${actionBtn}
+                            </div>
+                        </div>
+                    </div>
+                </td>
+            `;
+
+            tr.innerHTML = `
+                <td data-label="ID" class="font-mono desktop-only" style="padding: 0.5rem; font-size: 0.75rem;">${trade.id}</td>
+                <td data-label="Time" class="desktop-only" style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-secondary);">${trade.entry_time}</td>
+                <td data-label="Symbols" class="desktop-only" style="padding: 0.5rem;">${symbolsContent}</td>
+                <td data-label="Direction" class="desktop-only" style="padding: 0.5rem; font-size: 0.75rem;"><strong>${trade.direction}</strong></td>
+                <td data-label="Order/Lot" class="desktop-only" style="padding: 0.5rem;">${orderLotsBadge}</td>
+                <td data-label="Spread" class="desktop-only" style="padding: 0.5rem;">${spreadDisplay}</td>
+                <td data-label="Status" class="desktop-only" style="padding: 0.5rem;">${statusBadge}</td>
+                <td data-label="Prices" class="font-mono desktop-only" style="padding: 0.5rem;">${pricesContent}</td>
+                <td data-label="P&L" class="desktop-only" style="padding: 0.5rem;">${pnlContent}</td>
+                <td data-label="Action" class="desktop-only" style="padding: 0.5rem; text-align: right; padding-right: 1.5rem;">${actionBtn}</td>
+                ${mobileCardHTML}
+            `;
+            
+            taLotsTradesBody.appendChild(tr);
+        });
+
+        if (closedLots.length > 5) {
+            const noticeTr = document.createElement("tr");
+            noticeTr.innerHTML = `
+                <td colspan="10" style="text-align: center; color: var(--text-muted); font-size: 0.72rem; padding: 0.6rem; background: rgba(255,255,255,0.01); border-top: 1px dashed var(--border-color);">
+                    ℹ️ Showing latest 5 of ${closedLots.length} closed automated lots trades.
+                </td>
+            `;
+            taLotsTradesBody.appendChild(noticeTr);
+        }
     }
 
     // 7. Trade History Table
@@ -874,8 +1401,8 @@ function updateDashboard(data) {
         historyBody.innerHTML = `<tr><td colspan="7" class="empty-table">No completed or cancelled trades yet.</td></tr>`;
     } else {
         historyBody.innerHTML = "";
-        // Optimize: Limit historical completed trades table to the last 20 to prevent DOM rendering lag
-        const limitedHistory = historyTrades.slice(-20);
+        // Point 5: Show strictly latest 5 completed trades in UI
+        const limitedHistory = historyTrades.slice(-5);
         limitedHistory.forEach(trade => {
             const tr = document.createElement("tr");
             const status = trade.status || "COMPLETED";
@@ -970,6 +1497,17 @@ function updateDashboard(data) {
             `;
             historyBody.appendChild(tr);
         });
+
+        // Point 5: Notice for UI completed trades limit
+        if (historyTrades.length > 5) {
+            const noticeTr = document.createElement("tr");
+            noticeTr.innerHTML = `
+                <td colspan="7" style="text-align: center; color: var(--text-muted); font-size: 0.72rem; padding: 0.6rem; background: rgba(255,255,255,0.01); border-top: 1px dashed var(--border-color);">
+                    ℹ️ Showing latest 5 of ${historyTrades.length} trades. Full trade history is available via <strong>Export All Trades (CSV)</strong>.
+                </td>
+            `;
+            historyBody.appendChild(noticeTr);
+        }
     }
 
     // 8. Console logs terminal update
@@ -995,41 +1533,8 @@ function updateDashboard(data) {
     
     // Render Month Master Live spreads
     const monthMasterLive = data.month_master_live || [];
-    if (monthMasterLiveSection && monthMasterLiveCards) {
-        if (monthMasterLive.length === 0) {
-            monthMasterLiveSection.style.display = "none";
-        } else {
-            monthMasterLiveSection.style.display = "block";
-            let cardsHtml = "";
-            monthMasterLive.forEach(item => {
-                const spreadChange = item.spread;
-                const spreadClass = spreadChange >= 0 ? "text-green" : "text-red";
-                cardsHtml += `
-                    <div class="metric-card month-master-live-card" style="padding: 0.75rem 1rem; border-radius: 8px; background: linear-gradient(135deg, rgba(255,255,255,0.01) 0%, rgba(255,255,255,0.04) 100%); border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 0.35rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.68rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">
-                            <span>${item.petal_symbol} / ${item.mini_symbol}</span>
-                            <span style="font-size: 0.62rem; padding: 0.1rem 0.35rem; border-radius: 4px; background: rgba(59,130,246,0.1); color: #60A5FA;">Live Feed</span>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; align-items: baseline; margin: 0.1rem 0;">
-                            <span style="font-size: 0.7rem; color: var(--text-muted);">LTP Spread:</span>
-                            <span class="font-mono ${spreadClass}" style="font-size: 1.05rem; font-weight: 700;">${item.spread.toFixed(2)}</span>
-                        </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; font-size: 0.65rem; border-top: 1px dashed rgba(255,255,255,0.06); padding-top: 0.35rem; margin-top: 0.15rem;">
-                            <div style="display: flex; flex-direction: column; gap: 0.05rem;">
-                                <span style="color: var(--text-muted);">Depth Buy:</span>
-                                <strong class="font-mono text-green" style="font-size: 0.72rem;">${item.depth_buy_spread.toFixed(2)}</strong>
-                            </div>
-                            <div style="display: flex; flex-direction: column; gap: 0.05rem; align-items: flex-end;">
-                                <span style="color: var(--text-muted);">Depth Sell:</span>
-                                <strong class="font-mono text-red" style="font-size: 0.72rem;">${item.depth_sell_spread.toFixed(2)}</strong>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            });
-            monthMasterLiveCards.innerHTML = cardsHtml;
-        }
-    }
+    window.lastMonthMasterLive = monthMasterLive; // Store for category filtering
+    renderLiveSpreads();
 
     if (data.month_master !== undefined) {
         const mmStr = JSON.stringify(data.month_master);
@@ -1039,8 +1544,51 @@ function updateDashboard(data) {
         }
     }
 
+    // Update Mobile Open Trades Badge
+    const mobileBadge = document.getElementById("mobile-open-trades-badge");
+    if (mobileBadge) {
+        const openTaCount = (data.ta_trades || []).filter(t => t.status === "Open" || !t.status).length;
+        const openTaLotsCount = (data.ta_lots_trades || []).filter(t => t.status === "Open" || !t.status).length;
+        const openManualCount = (data.manual_trades || []).filter(t => (t.status || "").toLowerCase() === "pending").length;
+        const totalOpen = openTaCount + openTaLotsCount + openManualCount;
+        if (totalOpen > 0) {
+            mobileBadge.innerText = totalOpen;
+            mobileBadge.style.display = "inline-block";
+        } else {
+            mobileBadge.style.display = "none";
+        }
+    }
+
     // Update Bot Execution Timeline Pipeline
     updatePipelineTimeline(data);
+
+    // Update Studio Workstation Tab Badges (Left Panel)
+    const badgeLots = document.getElementById("left-badge-lots");
+    if (badgeLots) {
+        const lotsCount = (data.ta_lots_configs || []).filter(c => c.enabled).length;
+        if (lotsCount > 0) {
+            badgeLots.innerText = lotsCount;
+            badgeLots.style.display = "inline-flex";
+        } else {
+            badgeLots.style.display = "none";
+        }
+    }
+
+    const badgeGrid = document.getElementById("left-badge-grid");
+    if (badgeGrid) {
+        const gridCount = (data.ta_configs || []).filter(c => c.enabled).length;
+        if (gridCount > 0) {
+            badgeGrid.innerText = gridCount;
+            badgeGrid.style.display = "inline-flex";
+        } else {
+            badgeGrid.style.display = "none";
+        }
+    }
+
+    // Update Manual BOT UI
+    if (data.manual_bot !== undefined || data.manual_bots !== undefined) {
+        updateManualBotUI(data.manual_bot, data.manual_bots);
+    }
 }
 
 // Element class flasher utility helper
@@ -1122,6 +1670,7 @@ function postAction(endpoint, payload = {}) {
     .catch(error => {
         console.error(`Error executing ${endpoint}:`, error);
         logLocalMessage(`[SYSTEM] API Action failed: ${error.message}`);
+        return { status: "ERROR", message: error.message };
     });
 }
 
@@ -1138,6 +1687,14 @@ entryBtn.addEventListener("click", () => {
         alert("Please enter a valid trigger difference value, or leave it empty.");
         return;
     }
+
+    const modeStr = (paperModeInput && paperModeInput.checked) ? "PAPER ORDER" : "REAL ORDER";
+    const symbolStr = (window.latestDataPayload && window.latestDataPayload.petal_symbol) ? window.latestDataPayload.petal_symbol : "Selected Month";
+
+    const confirmMsg = `Order Details Confirmation:\n\n• Order Type: ${direction} Order\n• Month / Symbol: ${symbolStr}\n• Order Mode: ${modeStr}\n\nAre you sure you want to place this order?`;
+    if (!confirm(confirmMsg)) {
+        return;
+    }
     
     if (triggerDiff !== null) {
         logLocalMessage(`[SYSTEM] Dispatching manual ${direction} entry command with trigger difference ${triggerDiff}...`);
@@ -1150,10 +1707,12 @@ entryBtn.addEventListener("click", () => {
 });
 
 // Handle manual Position Exit square-off action
-exitBtn.addEventListener("click", () => {
-    logLocalMessage("[SYSTEM] Dispatching manual square-off command...");
-    postAction("exit");
-});
+if (exitBtn) {
+    exitBtn.addEventListener("click", () => {
+        logLocalMessage("[SYSTEM] Dispatching manual square-off command...");
+        postAction("exit");
+    });
+}
 
 // Handle Emergency Kill Switch action
 killSwitchBtn.addEventListener("click", () => {
@@ -1165,9 +1724,23 @@ killSwitchBtn.addEventListener("click", () => {
 
 // Window-level manual trade action helper functions
 window.cancelManualTrade = function(tradeId) {
-    if (confirm(`Are you sure you want to cancel pending manual trade ID ${tradeId}?`)) {
-        logLocalMessage(`[SYSTEM] Cancelling pending manual trade ID ${tradeId}...`);
-        postAction("exit-manual", { trade_id: tradeId });
+    if (confirm(`Are you sure you want to cancel manual trade ID ${tradeId}?`)) {
+        logLocalMessage(`[SYSTEM] Cancelling manual trade ID ${tradeId}...`);
+        if (window.latestDataPayload && Array.isArray(window.latestDataPayload.manual_trades)) {
+            window.latestDataPayload.manual_trades = window.latestDataPayload.manual_trades.filter(t => String(t.id) !== String(tradeId));
+            if (typeof updateDashboard === "function") {
+                updateDashboard(window.latestDataPayload);
+            }
+        }
+        postAction("cancel-manual", { trade_id: tradeId })
+            .then(res => {
+                if (res && res.message) {
+                    logLocalMessage(`[SYSTEM] ${res.message}`);
+                }
+            })
+            .catch(err => {
+                console.error("Cancel manual error:", err);
+            });
     }
 };
 
@@ -1179,37 +1752,37 @@ window.exitManualTrade = function(tradeId) {
 };
 
 window.dismissManualTrade = function(tradeId) {
+    if (window.latestDataPayload && Array.isArray(window.latestDataPayload.manual_trades)) {
+        window.latestDataPayload.manual_trades = window.latestDataPayload.manual_trades.filter(t => String(t.id) !== String(tradeId));
+        if (typeof updateDashboard === "function") {
+            updateDashboard(window.latestDataPayload);
+        }
+    }
     postAction("dismiss-manual", { trade_id: tradeId });
+};
+
+window.clearAllInactiveManualTrades = function() {
+    if (confirm("Are you sure you want to clear all cancelled, failed, and closed manual trades?")) {
+        logLocalMessage("[SYSTEM] Clearing all inactive manual trades...");
+        postAction("clear-manual-trades");
+    }
 };
 
 // Submit strategy rules & config form parameters to the backend
 function saveParameters() {
-    const entryVal = parseFloat(entryInput.value);
-    const targetVal = parseFloat(targetInput.value);
-    const slVal = parseFloat(slInput.value);
-    const totalCapitalVal = parseFloat(capitalInput.value);
+    const entryVal = (entryInput ? parseFloat(entryInput.value) : (window.latestDataPayload && window.latestDataPayload.entry_threshold)) || 1000.0;
+    const targetVal = (targetInput ? parseFloat(targetInput.value) : (window.latestDataPayload && window.latestDataPayload.target_threshold)) || 1150.0;
+    const slVal = (slInput ? parseFloat(slInput.value) : (window.latestDataPayload && window.latestDataPayload.sl_threshold)) || 600.0;
+    const totalCapitalVal = (capitalInput ? parseFloat(capitalInput.value) : (window.latestDataPayload && window.latestDataPayload.total_capital)) || 500000.0;
     
-    const autoTarget = checkboxTarget.checked;
-    const autoTargetVal = parseFloat(inputAutoTargetVal.value);
-    
-    const autoSl = checkboxSl.checked;
-    const autoSlVal = parseFloat(inputAutoSlVal.value);
-    
-    const autoSquareoff = checkboxSquareoff.checked;
-    const autoSquareoffTime = inputAutoSquareoffTime.value.trim();
-    const paperMode = paperModeInput.checked;
-    const autoTrading = autoTradingInput.checked;
-    
-    const spreadBufferVal = parseFloat(inputSpreadBuffer.value) || 0.0;
-    const autoContraction = checkboxContractionEntry.checked;
-    const autoSpreadExit = checkboxSpreadExit.checked;
+    const paperMode = paperModeInput ? paperModeInput.checked : true;
 
     // Broker configs
     const broker = selectBroker.value;
-    const clientIdVal = angeloneClientId.value.trim();
-    const passwordVal = angelonePassword.value.trim();
-    const totpVal = angeloneTotp.value.trim();
-    const apiKeyVal = angeloneApiKey.value.trim();
+    const clientIdVal = angeloneClientId ? angeloneClientId.value.trim() : "";
+    const passwordVal = angelonePassword ? angelonePassword.value.trim() : "";
+    const totpVal = angeloneTotp ? angeloneTotp.value.trim() : "";
+    const apiKeyVal = angeloneApiKey ? angeloneApiKey.value.trim() : "";
     const petalSymbol = angelonePetalSymbol ? angelonePetalSymbol.value.trim() : "";
     const petalToken = angelonePetalToken ? angelonePetalToken.value.trim() : "";
     const miniSymbol = angeloneMiniSymbol ? angeloneMiniSymbol.value.trim() : "";
@@ -1234,18 +1807,18 @@ function saveParameters() {
     const upstoxPetalSymbolVal = upstoxPetalSymbol ? upstoxPetalSymbol.value.trim() : "";
     const upstoxMiniSymbolVal = upstoxMiniSymbol ? upstoxMiniSymbol.value.trim() : "";
 
-    const tradeQtyVal = parseInt(quantityInput.value) || 1;
+    const tradeQtyVal = (quantityInput ? parseInt(quantityInput.value) : 1) || 1;
 
-    if (isNaN(entryVal) || isNaN(targetVal) || isNaN(slVal) || isNaN(autoTargetVal) || isNaN(autoSlVal) || isNaN(totalCapitalVal) || isNaN(tradeQtyVal) || isNaN(spreadBufferVal)) {
-        logLocalMessage("[SYSTEM] Error: Numeric config fields must hold valid values.");
-        return;
-    }
-    
-    const timeRegex = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/;
-    if (autoSquareoff && !timeRegex.test(autoSquareoffTime)) {
-        logLocalMessage("[SYSTEM] Error: Auto square-off time must match HH:MM format (24-hour).");
-        return;
-    }
+    const autoTargetEnabled = checkboxTarget ? checkboxTarget.checked : ((window.latestDataPayload && window.latestDataPayload.auto_target_enabled) || false);
+    const autoTargetVal = (inputAutoTargetVal && inputAutoTargetVal.value !== "") ? parseFloat(inputAutoTargetVal.value) : ((window.latestDataPayload && window.latestDataPayload.auto_target_val) || 5000.0);
+    const autoSlEnabled = (window.latestDataPayload && window.latestDataPayload.auto_sl_enabled) || false;
+    const autoSlVal = (window.latestDataPayload && window.latestDataPayload.auto_sl_val) || -3000.0;
+    const autoSquareOffEnabled = (window.latestDataPayload && window.latestDataPayload.auto_square_off_enabled) || false;
+    const autoSquareOffTime = (window.latestDataPayload && window.latestDataPayload.auto_square_off_time) || "23:30";
+    const autoTradingEnabled = autoTradingInput ? autoTradingInput.checked : ((window.latestDataPayload && window.latestDataPayload.auto_trading_enabled) || false);
+    const spreadBuffer = (inputSpreadBuffer && inputSpreadBuffer.value !== "") ? parseFloat(inputSpreadBuffer.value) : ((window.latestDataPayload && window.latestDataPayload.spread_buffer) || 0.0);
+    const autoContractionEnabled = checkboxContractionEntry ? checkboxContractionEntry.checked : ((window.latestDataPayload && window.latestDataPayload.auto_contraction_enabled) || false);
+    const autoSpreadExitEnabled = checkboxSpreadExit ? checkboxSpreadExit.checked : (((window.latestDataPayload && window.latestDataPayload.auto_spread_exit_enabled) !== undefined) ? window.latestDataPayload.auto_spread_exit_enabled : true);
 
     logLocalMessage("[SYSTEM] Syncing configurations with backend...");
     postAction("update-rules", {
@@ -1255,16 +1828,16 @@ function saveParameters() {
         total_capital: totalCapitalVal,
         paper_trading_mode: paperMode,
         trade_quantity: tradeQtyVal,
-        auto_target_enabled: autoTarget,
+        auto_target_enabled: autoTargetEnabled,
         auto_target_val: autoTargetVal,
-        auto_sl_enabled: autoSl,
+        auto_sl_enabled: autoSlEnabled,
         auto_sl_val: autoSlVal,
-        auto_square_off_enabled: autoSquareoff,
-        auto_square_off_time: autoSquareoffTime,
-        auto_trading_enabled: autoTrading,
-        spread_buffer: spreadBufferVal,
-        auto_contraction_enabled: autoContraction,
-        auto_spread_exit_enabled: autoSpreadExit,
+        auto_square_off_enabled: autoSquareOffEnabled,
+        auto_square_off_time: autoSquareOffTime,
+        auto_trading_enabled: autoTradingEnabled,
+        spread_buffer: spreadBuffer,
+        auto_contraction_enabled: autoContractionEnabled,
+        auto_spread_exit_enabled: autoSpreadExitEnabled,
         broker: broker,
         api_key: apiKeyVal,
         client_id: clientIdVal,
@@ -1299,18 +1872,17 @@ function saveParameters() {
             if (selectBroker) delete selectBroker.dataset.isDirty;
             
             const mode = paperMode ? "Paper Mode" : "Live Mode";
-            const autoState = autoTrading ? "ON" : "OFF";
-            logLocalMessage(`[SYSTEM] System updated. Capital: ${totalCapitalVal.toLocaleString()} INR. Broker: ${broker}. Mode: ${mode}.`);
+            logLocalMessage(`[SYSTEM] Configurations saved. Broker: ${broker}. Mode: ${mode}.`);
         }
     });
 }
 
 // Track user modifications (dirty fields)
 const inputsToTrack = [
-    entryInput, targetInput, slInput, capitalInput, quantityInput,
-    inputSpreadBuffer, inputAutoTargetVal, inputAutoSlVal, inputAutoSquareoffTime,
+    entryInput, targetInput, slInput, capitalInput, quantityInput, inputSpreadBuffer, inputAutoTargetVal,
     growwClientId, growwApiKey, growwSecret, growwPetalSymbol, growwMiniSymbol,
     angeloneClientId, angelonePassword, angeloneTotp, angeloneApiKey, angelonePetalSymbol, angelonePetalToken, angeloneMiniSymbol, angeloneMiniToken,
+    dhanClientId, dhanAccessToken, dhanPetalSymbol, dhanPetalToken, dhanMiniSymbol, dhanMiniToken,
     upstoxClientId, upstoxSecret, upstoxAccessToken, upstoxPetalSymbol, upstoxMiniSymbol,
     taInputEntryDiff, taInputAveragingStep, taInputExitGap, taInputQuantity
 ];
@@ -1323,7 +1895,7 @@ inputsToTrack.forEach(input => {
 });
 
 const checkboxesToTrack = [
-    checkboxTarget, checkboxSl, checkboxSquareoff, checkboxContractionEntry, checkboxSpreadExit
+    checkboxTarget, checkboxContractionEntry, checkboxSpreadExit, paperModeInput, autoTradingInput
 ];
 checkboxesToTrack.forEach(cb => {
     if (cb) {
@@ -1335,14 +1907,8 @@ checkboxesToTrack.forEach(cb => {
 
 // Event listener bindings for parameter saves and mode toggles
 updateParamsBtn.addEventListener("click", saveParameters);
-paperModeInput.addEventListener("change", saveParameters);
-autoTradingInput.addEventListener("change", saveParameters);
-checkboxTarget.addEventListener("change", saveParameters);
-checkboxSl.addEventListener("change", saveParameters);
-checkboxSquareoff.addEventListener("change", saveParameters);
-checkboxContractionEntry.addEventListener("change", saveParameters);
-checkboxSpreadExit.addEventListener("change", saveParameters);
-inputSpreadBuffer.addEventListener("change", saveParameters);
+if (paperModeInput) paperModeInput.addEventListener("change", saveParameters);
+if (autoTradingInput) autoTradingInput.addEventListener("change", saveParameters);
 
 selectBroker.addEventListener("change", () => {
     selectBroker.dataset.isDirty = "true";
@@ -1388,20 +1954,20 @@ downloadBtn.addEventListener("click", () => {
     document.body.removeChild(anchor);
 });
 
-// Handle Depth Spread History CSV Export
+// Handle Spread & Price High / Low Report CSV Export
 if (exportDepthSpreadBtn) {
     exportDepthSpreadBtn.addEventListener("click", () => {
-        logLocalMessage("[SYSTEM] Exporting depth spread history records to CSV...");
+        logLocalMessage("[SYSTEM] Exporting Spread & Price High/Low report records to CSV...");
         const httpProtocol = window.location.protocol;
         const url = `${httpProtocol}//${host}/api/export-depth-spread${getAuthTokenParam()}`;
         
         const anchor = document.createElement("a");
         anchor.href = url;
-        anchor.download = "depth_spread_history.csv";
+        anchor.download = "spread_price_high_low_report.csv";
         document.body.appendChild(anchor);
         anchor.click();
         document.body.removeChild(anchor);
-        logLocalMessage("[SYSTEM] Depth spread history CSV downloaded.");
+        logLocalMessage("[SYSTEM] Spread & Price High/Low report CSV downloaded.");
     });
 }
 
@@ -1453,6 +2019,40 @@ if (exportManualCsvBtn) {
         anchor.click();
         document.body.removeChild(anchor);
         logLocalMessage("[SYSTEM] Manual trades CSV downloaded.");
+    });
+}
+
+// Handle Month Master Daily Spreads CSV Export
+if (exportMonthMasterCsvBtn) {
+    exportMonthMasterCsvBtn.addEventListener("click", () => {
+        logLocalMessage("[SYSTEM] Exporting Month Master daily spreads to CSV...");
+        const httpProtocol = window.location.protocol;
+        const url = `${httpProtocol}//${host}/api/export-month-master-spreads-csv${getAuthTokenParam()}`;
+        
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "month_master_daily_spreads.csv";
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        logLocalMessage("[SYSTEM] Month Master daily spreads CSV downloaded.");
+    });
+}
+
+// Point 3: Handle All Trades History CSV Export (Consolidated with Order Type)
+if (exportAllTradesBtn) {
+    exportAllTradesBtn.addEventListener("click", () => {
+        logLocalMessage("[SYSTEM] Exporting all trades history (Manual, Bot, TA) to CSV...");
+        const httpProtocol = window.location.protocol;
+        const url = `${httpProtocol}//${host}/api/export-all-trades-csv${getAuthTokenParam()}`;
+        
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "all_trades_history.csv";
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        logLocalMessage("[SYSTEM] All trades CSV downloaded successfully.");
     });
 }
 
@@ -1780,21 +2380,103 @@ window.toggleCard = function(cardId) {
     }
 };
 
+// Render Live Spreads Function with Category Filter
+window.renderLiveSpreads = function() {
+    const monthMasterLiveSection = document.getElementById("month-master-live-section");
+    const monthMasterLiveCards = document.getElementById("month-master-live-cards");
+    const categoryElement = document.getElementById("live-spread-category");
+    
+    if (monthMasterLiveSection && monthMasterLiveCards) {
+        const monthMasterLive = window.lastMonthMasterLive || [];
+        if (monthMasterLive.length === 0) {
+            monthMasterLiveSection.style.display = "none";
+        } else {
+            monthMasterLiveSection.style.display = "block";
+            let cardsHtml = "";
+            const cat = categoryElement ? categoryElement.value : "ALL";
+            
+            const filteredLive = monthMasterLive.filter(item => {
+                const sym = item.petal_symbol || "";
+                if (cat === "PETAL") return sym.includes("PETAL");
+                if (cat === "GUINEA") return sym.includes("GUINEA");
+                if (cat === "GOLD") return sym.includes("GOLDTEN") || (sym.includes("GOLD") && !sym.includes("PETAL") && !sym.includes("GUINEA"));
+                return true;
+            });
+            
+            if (filteredLive.length === 0 && cat !== "ALL") {
+                cardsHtml = `<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); font-size: 0.75rem; padding: 1rem;">No live spreads match the selected category.</div>`;
+            }
+            
+            filteredLive.forEach(item => {
+                const spreadChange = item.spread;
+                const spreadClass = spreadChange >= 0 ? "text-green" : "text-red";
+                cardsHtml += `
+                    <div class="metric-card month-master-live-card" style="padding: 0.75rem 1rem; border-radius: 8px; background: linear-gradient(135deg, rgba(255,255,255,0.01) 0%, rgba(255,255,255,0.04) 100%); border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 0.35rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.68rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">
+                            <span>${item.petal_symbol} / ${item.mini_symbol}</span>
+                            <span style="font-size: 0.62rem; padding: 0.1rem 0.35rem; border-radius: 4px; background: rgba(59,130,246,0.1); color: #60A5FA;">Live Feed</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; margin: 0.1rem 0;">
+                            <span style="font-size: 0.7rem; color: var(--text-muted);">LTP Spread:</span>
+                            <span class="font-mono ${spreadClass}" style="font-size: 1.05rem; font-weight: 700;">${item.spread.toFixed(2)}</span>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; font-size: 0.65rem; border-top: 1px dashed rgba(255,255,255,0.06); padding-top: 0.35rem; margin-top: 0.15rem;">
+                            <div style="display: flex; flex-direction: column; gap: 0.05rem;">
+                                <span style="color: var(--text-muted);">Depth Buy:</span>
+                                <strong class="font-mono text-green" style="font-size: 0.72rem;">${item.depth_buy_spread.toFixed(2)}</strong>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.05rem; align-items: flex-end;">
+                                <span style="color: var(--text-muted);">Depth Sell:</span>
+                                <strong class="font-mono text-red" style="font-size: 0.72rem;">${item.depth_sell_spread.toFixed(2)}</strong>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            monthMasterLiveCards.innerHTML = cardsHtml;
+        }
+    }
+};
+
 // Month Master management functions
 function updateMonthMasterUI(mappings) {
+    // 1. Safety net: Cache non-empty mappings to browser localStorage
+    if (mappings && Array.isArray(mappings) && mappings.length > 0) {
+        try {
+            localStorage.setItem("ACCUSTOCK_MONTH_MASTER_BACKUP", JSON.stringify(mappings));
+        } catch(e) {}
+    } else if (!mappings || mappings.length === 0) {
+        // If server sent empty array, check if we have a client-side localStorage backup
+        try {
+            const backupStr = localStorage.getItem("ACCUSTOCK_MONTH_MASTER_BACKUP");
+            if (backupStr) {
+                const backup = JSON.parse(backupStr);
+                if (Array.isArray(backup) && backup.length > 0) {
+                    logLocalMessage("[SYSTEM] Restoring Month Master mappings from client backup...");
+                    postAction("month-master", { mappings: backup });
+                    mappings = backup;
+                }
+            }
+        } catch(e) {}
+    }
+
     if (monthMasterTableBody) {
-        if (mappings.length === 0) {
-            monthMasterTableBody.innerHTML = `<tr><td colspan="5" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No month mappings configured. Add one above.</td></tr>`;
+        if (!mappings || mappings.length === 0) {
+            monthMasterTableBody.innerHTML = `<tr><td colspan="6" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No month mappings configured. Add one above.</td></tr>`;
         } else {
             let tableHtml = "";
             mappings.forEach((m, idx) => {
+                const isCapture = m.capture_data !== false;
                 tableHtml += `
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.02);">
-                        <td style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-primary); font-family: monospace;">${m.petal_symbol}</td>
-                        <td style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-primary); font-family: monospace;">${m.petal_token}</td>
-                        <td style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-primary); font-family: monospace;">${m.mini_symbol}</td>
-                        <td style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-primary); font-family: monospace;">${m.mini_token}</td>
-                        <td style="padding: 0.5rem; text-align: right;">
+                        <td data-label="Leg 1 Symbol" style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-primary); font-family: monospace;">${m.petal_symbol}</td>
+                        <td data-label="Leg 1 Token" style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-primary); font-family: monospace;">${m.petal_token}</td>
+                        <td data-label="Leg 2 Symbol" style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-primary); font-family: monospace;">${m.mini_symbol}</td>
+                        <td data-label="Leg 2 Token" style="padding: 0.5rem; font-size: 0.75rem; color: var(--text-primary); font-family: monospace;">${m.mini_token}</td>
+                        <td data-label="Daily Capture" style="padding: 0.5rem; text-align: center;">
+                            <input type="checkbox" ${isCapture ? "checked" : ""} onchange="toggleMonthMasterCapture(${idx}, this.checked)" style="cursor: pointer;">
+                        </td>
+                        <td data-label="Action" style="padding: 0.5rem; text-align: right;">
                             <button onclick="deleteMonthMasterMapping(${idx})" class="metallic-button" style="padding: 0.2rem 0.5rem; font-size: 0.65rem; background-color: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 4px; cursor: pointer; transition: all 0.2s;">Delete</button>
                         </td>
                     </tr>
@@ -1805,13 +2487,24 @@ function updateMonthMasterUI(mappings) {
     }
 
     if (quickSelectMonthPair) {
+        const categoryElement = document.getElementById("quick-select-category");
+        const filterCat = categoryElement ? categoryElement.value : "ALL";
         const currentValue = quickSelectMonthPair.value;
         let selectHtml = `<option value="">-- Select Mapped Pair --</option>`;
+        
         mappings.forEach((m, idx) => {
-            selectHtml += `<option value="${idx}">${m.petal_symbol} / ${m.mini_symbol}</option>`;
+            const sym = m.petal_symbol || "";
+            let match = true;
+            if (filterCat === "PETAL") match = sym.includes("PETAL");
+            else if (filterCat === "GUINEA") match = sym.includes("GUINEA");
+            else if (filterCat === "GOLD") match = sym.includes("GOLDTEN") || (sym.includes("GOLD") && !sym.includes("PETAL") && !sym.includes("GUINEA"));
+            
+            if (match) {
+                selectHtml += `<option value="${idx}">${m.petal_symbol} / ${m.mini_symbol}</option>`;
+            }
         });
         quickSelectMonthPair.innerHTML = selectHtml;
-        if (currentValue && parseInt(currentValue) < mappings.length) {
+        if (currentValue && parseInt(currentValue) < mappings.length && selectHtml.includes(`value="${currentValue}"`)) {
             quickSelectMonthPair.value = currentValue;
         } else {
             quickSelectMonthPair.value = "";
@@ -1831,7 +2524,46 @@ function updateMonthMasterUI(mappings) {
             taSelectMonth.value = "-1";
         }
     }
+
+    if (taLotsSelectMonth) {
+        const currentVal = taLotsSelectMonth.value;
+        let selectHtml = `<option value="-1">-- Select Month --</option>`;
+        mappings.forEach((m, idx) => {
+            selectHtml += `<option value="${idx}">${m.petal_symbol} / ${m.mini_symbol}</option>`;
+        });
+        taLotsSelectMonth.innerHTML = selectHtml;
+        if (currentVal && parseInt(currentVal) < mappings.length) {
+            taLotsSelectMonth.value = currentVal;
+        } else {
+            taLotsSelectMonth.value = "-1";
+        }
+    }
+
+    // Populate Manual BOT Month Pair Dropdown
+    if (mbotSelectPair) {
+        const currentMbotVal = mbotSelectPair.value;
+        let mbotOptHtml = `<option value="">-- Active Primary Pair --</option>`;
+        mappings.forEach((m, idx) => {
+            mbotOptHtml += `<option value="${idx}">${m.petal_symbol} / ${m.mini_symbol}</option>`;
+        });
+        mbotSelectPair.innerHTML = mbotOptHtml;
+        if (currentMbotVal && parseInt(currentMbotVal) < mappings.length && mbotOptHtml.includes(`value="${currentMbotVal}"`)) {
+            mbotSelectPair.value = currentMbotVal;
+        } else {
+            mbotSelectPair.value = "";
+        }
+    }
 }
+
+window.toggleMonthMasterCapture = function(index, capture) {
+    logLocalMessage(`[SYSTEM] Setting Month Master index ${index} daily capture to ${capture}...`);
+    postAction("month-master-toggle-capture", { index: index, capture_data: capture })
+    .then(data => {
+        if (data && data.status === "SUCCESS") {
+            logLocalMessage(`[SYSTEM] Month Master index ${index} daily capture setting saved.`);
+        }
+    });
+};
 
 window.deleteMonthMasterMapping = function(index) {
     if (!confirm("Are you sure you want to delete this month mapping?")) return;
@@ -1864,6 +2596,8 @@ if (addMmMappingBtn) {
         const pTok = mmPetalToken.value.trim();
         const mSym = mmMiniSymbol.value.trim();
         const mTok = mmMiniToken.value.trim();
+        const captureCheckbox = document.getElementById("mm-capture-data");
+        const captureData = captureCheckbox ? captureCheckbox.checked : true;
         
         if (!pSym || !mSym) {
             alert("Leg 1 and Leg 2 symbols are required!");
@@ -1881,7 +2615,8 @@ if (addMmMappingBtn) {
             petal_symbol: pSym,
             petal_token: pTok,
             mini_symbol: mSym,
-            mini_token: mTok
+            mini_token: mTok,
+            capture_data: captureData
         });
         
         saveMonthMasterMappings(currentMappings);
@@ -1890,6 +2625,24 @@ if (addMmMappingBtn) {
         mmPetalToken.value = "";
         mmMiniSymbol.value = "";
         mmMiniToken.value = "";
+    });
+}
+
+const quickSelectCategory = document.getElementById("quick-select-category");
+if (quickSelectCategory) {
+    quickSelectCategory.addEventListener("change", () => {
+        let mappings = [];
+        try { mappings = JSON.parse(lastMonthMasterStr || "[]"); } catch(e) {}
+        updateMonthMasterUI(mappings);
+    });
+}
+
+const liveSpreadCategory = document.getElementById("live-spread-category");
+if (liveSpreadCategory) {
+    liveSpreadCategory.addEventListener("change", () => {
+        if (typeof renderLiveSpreads === "function") {
+            renderLiveSpreads();
+        }
     });
 }
 
@@ -1945,6 +2698,7 @@ if (taAddConfigBtn) {
         const averagingStep = parseFloat(taInputAveragingStep.value);
         const exitGap = parseFloat(taInputExitGap.value);
         const qty = parseInt(taInputQuantity.value);
+        const maxOrders = taInputMaxOrders ? parseInt(taInputMaxOrders.value) || 5 : 5;
         const direction = taSelectDirection.value;
         const paperMode = taCheckboxPaperMode.checked;
         
@@ -1968,6 +2722,7 @@ if (taAddConfigBtn) {
             averaging_step: averagingStep,
             exit_gap: exitGap,
             quantity: qty,
+            max_orders: maxOrders,
             direction: direction,
             paper_mode: paperMode,
             enabled: true
@@ -1982,6 +2737,20 @@ if (taAddConfigBtn) {
                 logLocalMessage("[SYSTEM] Trade Automation instance added successfully.");
             }
         });
+    });
+}
+
+if (taClearAllTradesBtn) {
+    taClearAllTradesBtn.addEventListener("click", () => {
+        if (confirm("Are you sure you want to clear all Trade Automation orders? This will wipe all current automation trades.")) {
+            logLocalMessage("[SYSTEM] Clearing all Trade Automation orders...");
+            postAction("clear-ta-trades", {})
+            .then(res => {
+                if (res && res.status === "SUCCESS") {
+                    logLocalMessage(`[SYSTEM] ${res.message}`);
+                }
+            });
+        }
     });
 }
 
@@ -2027,6 +2796,412 @@ window.exitTaTrade = function(tradeId) {
 window.dismissTaTrade = function(tradeId) {
     postAction("ta-dismiss-trade", { trade_id: tradeId });
 };
+
+// ==========================================
+// Trade Automation with Lots (Tiered Lots Engine) Handlers
+// ==========================================
+function updateTaLotsPreview() {
+    if (!taLotsPreviewGrid || !taLotsInputLots || !taLotsInputEntryDiff || !taLotsInputAveragingStep) return;
+    
+    const baseDiff = parseFloat(taLotsInputEntryDiff.value) || 0;
+    const step = parseFloat(taLotsInputAveragingStep.value) || 0;
+    const direction = taLotsSelectDirection ? taLotsSelectDirection.value : "Expansion";
+    const rawLots = taLotsInputLots.value || "";
+    
+    const parts = rawLots.split(",").map(s => parseInt(s.trim())).filter(n => !isNaN(n) && n > 0);
+    
+    if (parts.length === 0) {
+        taLotsPreviewGrid.innerHTML = `<span style="font-size: 0.72rem; color: var(--text-muted);">Please enter at least one valid lot count (e.g. 2, 3, 1)</span>`;
+        if (taLotsPreviewTotal) taLotsPreviewTotal.innerText = "0 Orders | 0 Lots";
+        return;
+    }
+    
+    let totalLots = 0;
+    let html = "";
+    parts.forEach((qty, idx) => {
+        totalLots += qty;
+        let triggerSpread = 0;
+        if (direction === "Expansion") {
+            triggerSpread = baseDiff + (idx * step);
+        } else {
+            triggerSpread = baseDiff - (idx * step);
+        }
+        const opSymbol = direction === "Expansion" ? "≤" : "≥";
+        
+        html += `
+            <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(245,158,11,0.25); border-radius: 5px; padding: 0.35rem 0.6rem; font-size: 0.72rem; display: flex; align-items: center; gap: 0.4rem;">
+                <span style="font-weight: 700; color: #f59e0b;">#${idx + 1}</span>
+                <span style="color: var(--text-secondary);">Spread ${opSymbol} <strong class="font-mono" style="color: #fff;">${triggerSpread.toFixed(1)}</strong></span>
+                <span style="background: rgba(56,189,248,0.15); color: #38bdf8; font-weight: 700; padding: 1px 5px; border-radius: 3px; font-family: var(--font-mono);">${qty} Lots</span>
+            </div>
+        `;
+    });
+    
+    taLotsPreviewGrid.innerHTML = html;
+    if (taLotsPreviewTotal) {
+        taLotsPreviewTotal.innerText = `${parts.length} Orders | Total: ${totalLots} Lots`;
+    }
+}
+
+if (taLotsInputEntryDiff) taLotsInputEntryDiff.addEventListener("input", updateTaLotsPreview);
+if (taLotsInputAveragingStep) taLotsInputAveragingStep.addEventListener("input", updateTaLotsPreview);
+if (taLotsInputLots) taLotsInputLots.addEventListener("input", updateTaLotsPreview);
+if (taLotsSelectDirection) taLotsSelectDirection.addEventListener("change", updateTaLotsPreview);
+updateTaLotsPreview();
+
+if (taLotsAddConfigBtn) {
+    taLotsAddConfigBtn.addEventListener("click", () => {
+        const selectedMonthIdx = parseInt(taLotsSelectMonth.value);
+        if (selectedMonthIdx < 0) {
+            alert("Please select a Month Master pair mapping first.");
+            return;
+        }
+        
+        const entryDiff = parseFloat(taLotsInputEntryDiff.value);
+        const averagingStep = parseFloat(taLotsInputAveragingStep.value);
+        const exitGap = parseFloat(taLotsInputExitGap.value);
+        const direction = taLotsSelectDirection.value;
+        const paperMode = taLotsCheckboxPaperMode ? taLotsCheckboxPaperMode.checked : true;
+        const rawLots = taLotsInputLots.value || "";
+        
+        const lotsList = rawLots.split(",").map(s => parseInt(s.trim())).filter(n => !isNaN(n) && n > 0);
+        
+        if (lotsList.length === 0) {
+            alert("Please enter a valid sequence of lots separated by commas (e.g. 2, 3, 1).");
+            return;
+        }
+        if (isNaN(entryDiff) || isNaN(averagingStep) || isNaN(exitGap)) {
+            alert("Please enter valid numbers for Entry Diff, Averaging Step, and Exit Gap.");
+            return;
+        }
+        
+        const currentConfigs = window.taLotsConfigs || [];
+        const exists = currentConfigs.some(cfg => cfg.month_idx === selectedMonthIdx);
+        if (exists) {
+            alert("A lots bot instance for this Month Master pair is already configured.");
+            return;
+        }
+        
+        const newConfig = {
+            month_idx: selectedMonthIdx,
+            entry_diff: entryDiff,
+            averaging_step: averagingStep,
+            exit_gap: exitGap,
+            lots_str: lotsList.join(", "),
+            lots_list: lotsList,
+            max_orders: lotsList.length,
+            direction: direction,
+            paper_mode: paperMode,
+            enabled: true
+        };
+        
+        currentConfigs.push(newConfig);
+        logLocalMessage("[SYSTEM] Adding new Trade Automation with Lots bot instance...");
+        postAction("ta-lots-config", { configs: currentConfigs })
+        .then(res => {
+            if (res && res.status === "SUCCESS") {
+                logLocalMessage("[SYSTEM] Trade Automation with Lots instance added successfully.");
+            }
+        });
+    });
+}
+
+if (taLotsClearAllTradesBtn) {
+    taLotsClearAllTradesBtn.addEventListener("click", () => {
+        if (confirm("Are you sure you want to clear all Trade Automation with Lots orders? This will wipe all current lots automation trades.")) {
+            logLocalMessage("[SYSTEM] Clearing all Trade Automation with Lots orders...");
+            postAction("clear-ta-lots-trades", {})
+            .then(res => {
+                if (res && res.status === "SUCCESS") {
+                    logLocalMessage(`[SYSTEM] ${res.message}`);
+                }
+            });
+        }
+    });
+}
+
+window.toggleTaLotsConfig = function(index, enabled) {
+    const currentConfigs = window.taLotsConfigs || [];
+    if (index >= 0 && index < currentConfigs.length) {
+        currentConfigs[index].enabled = enabled;
+        logLocalMessage(`[SYSTEM] ${enabled ? "Enabling" : "Disabling"} Trade Automation with Lots instance...`);
+        postAction("ta-lots-config", { configs: currentConfigs });
+    }
+};
+
+window.removeTaLotsConfig = function(index) {
+    const currentConfigs = window.taLotsConfigs || [];
+    if (index >= 0 && index < currentConfigs.length) {
+        if (confirm("Are you sure you want to remove this lots bot instance? This will stop future lots automation checks for this pair.")) {
+            currentConfigs.splice(index, 1);
+            logLocalMessage("[SYSTEM] Removing Trade Automation with Lots instance...");
+            postAction("ta-lots-config", { configs: currentConfigs });
+        }
+    }
+};
+
+// ==========================================
+// Trade Automation with Lots: Edit Instance Modal Handlers
+// ==========================================
+let editLotsAlreadyTradedList = [];
+let editLotsConfigIndex = -1;
+
+window.openEditTaLotsConfigModal = function(index) {
+    const modal = document.getElementById("ta-lots-edit-config-modal");
+    if (!modal) return;
+
+    const configs = window.taLotsConfigs || [];
+    if (index < 0 || index >= configs.length) return;
+
+    const config = configs[index];
+    editLotsConfigIndex = index;
+
+    document.getElementById("ta-lots-edit-config-index").value = index;
+
+    // Pair name
+    let monthPairName = "Unknown Pair";
+    let p_sym = "";
+    let m_sym = "";
+    const latestPayload = window.latestDataPayload || {};
+    if (latestPayload.month_master && latestPayload.month_master[config.month_idx]) {
+        const m = latestPayload.month_master[config.month_idx];
+        p_sym = m.petal_symbol;
+        m_sym = m.mini_symbol;
+        monthPairName = `${p_sym} / ${m_sym}`;
+    }
+    document.getElementById("ta-lots-edit-disp-pair").innerText = monthPairName;
+
+    // Mode
+    const modeBadge = document.getElementById("ta-lots-edit-disp-mode");
+    if (modeBadge) {
+        modeBadge.innerText = config.paper_mode ? "PAPER MODE" : "REAL TRADING";
+        modeBadge.style.background = config.paper_mode ? "rgba(59,130,246,0.12)" : "rgba(239,68,68,0.12)";
+        modeBadge.style.color = config.paper_mode ? "#38bdf8" : "#ef4444";
+        modeBadge.style.border = config.paper_mode ? "1px solid rgba(59,130,246,0.3)" : "1px solid rgba(239,68,68,0.3)";
+    }
+
+    // Parameters
+    const dirSelect = document.getElementById("ta-lots-edit-direction");
+    const entryDiffInput = document.getElementById("ta-lots-edit-entry-diff");
+    const avgStepInput = document.getElementById("ta-lots-edit-averaging-step");
+    const exitGapInput = document.getElementById("ta-lots-edit-exit-gap");
+    const paperModeCheckbox = document.getElementById("ta-lots-edit-paper-mode");
+
+    dirSelect.value = config.direction || "Expansion";
+    entryDiffInput.value = config.entry_diff !== undefined ? config.entry_diff : 500;
+    avgStepInput.value = config.averaging_step !== undefined ? config.averaging_step : 50;
+    exitGapInput.value = config.exit_gap !== undefined ? config.exit_gap : 100;
+    paperModeCheckbox.checked = !!config.paper_mode;
+
+    // Check how many trades have ALREADY been executed for this pair/instance
+    const allTrades = latestPayload.ta_lots_trades || [];
+    const pairOpenTrades = allTrades.filter(t => (t.status === "Open" || !t.status) && t.petal_symbol === p_sym && t.mini_symbol === m_sym);
+    const totalOpenLots = pairOpenTrades.reduce((acc, t) => acc + (parseInt(t.quantity) || 1), 0);
+
+    // Original lots list
+    let originalLotsList = [];
+    if (Array.isArray(config.lots_list) && config.lots_list.length > 0) {
+        originalLotsList = [...config.lots_list];
+    } else if (config.lots_str) {
+        originalLotsList = config.lots_str.split(",").map(x => parseInt(x.trim())).filter(x => !isNaN(x) && x > 0);
+    }
+    if (originalLotsList.length === 0) originalLotsList = [1];
+
+    // Calculate how many levels were already completed/traded
+    let accum = 0;
+    let calcLvl = 0;
+    for (let i = 0; i < originalLotsList.length; i++) {
+        if (accum + originalLotsList[i] <= totalOpenLots) {
+            accum += originalLotsList[i];
+            calcLvl = i + 1;
+        } else {
+            break;
+        }
+    }
+    const currentProgressLvl = config.level_index || 0;
+    const tradedLevelsCount = Math.max(calcLvl, currentProgressLvl);
+
+    editLotsAlreadyTradedList = originalLotsList.slice(0, tradedLevelsCount);
+    const remainingList = originalLotsList.slice(tradedLevelsCount);
+
+    // UI: Traded Alert & Fields Locking
+    const alertBox = document.getElementById("ta-lots-edit-traded-alert");
+    const tradedLevelsBox = document.getElementById("ta-lots-edit-traded-levels-box");
+    const tradedLevelsList = document.getElementById("ta-lots-edit-traded-levels-list");
+    const remainingLotsInput = document.getElementById("ta-lots-edit-lots-input");
+    const remainingLabel = document.getElementById("ta-lots-edit-remaining-label");
+
+    if (tradedLevelsCount > 0) {
+        // Trades have already occurred!
+        alertBox.style.display = "block";
+        const totalTradedLots = editLotsAlreadyTradedList.reduce((a, b) => a + b, 0);
+        document.getElementById("ta-lots-edit-traded-alert-title").innerText = `Already Traded: Level 1 to ${tradedLevelsCount} (${totalTradedLots} Lots total)`;
+        document.getElementById("ta-lots-edit-traded-alert-desc").innerHTML = `Ye trades pehle hi market me execute ho chuke hain, isliye ye <strong>locked</strong> hain aur dobara execute <strong>nahi honge</strong>. Aap sirf aage ke upcoming levels ko edit kar sakte hain.`;
+
+        // Lock Direction and Base Entry
+        dirSelect.disabled = true;
+        entryDiffInput.disabled = true;
+
+        // Populate Traded Levels Badges
+        tradedLevelsBox.style.display = "block";
+        tradedLevelsList.innerHTML = "";
+        editLotsAlreadyTradedList.forEach((qty, idx) => {
+            const badge = document.createElement("span");
+            badge.style.cssText = "font-size: 0.68rem; font-family: var(--font-mono); font-weight: 700; padding: 2px 7px; border-radius: 4px; background: rgba(52,211,153,0.15); color: #34d399; border: 1px solid rgba(52,211,153,0.3);";
+            badge.innerText = `Level ${idx + 1}: ${qty} ${qty === 1 ? 'Lot' : 'Lots'} (🔒 Traded)`;
+            tradedLevelsList.appendChild(badge);
+        });
+
+        remainingLabel.innerText = `Upcoming Levels Sequence (Levels ${tradedLevelsCount + 1}+)`;
+        remainingLotsInput.value = remainingList.length > 0 ? remainingList.join(", ") : "";
+        remainingLotsInput.placeholder = "e.g. 3, 4 (Add upcoming level lots)";
+    } else {
+        // No trades executed yet
+        alertBox.style.display = "none";
+        tradedLevelsBox.style.display = "none";
+        dirSelect.disabled = false;
+        entryDiffInput.disabled = false;
+
+        remainingLabel.innerText = "Lots Sequence Ladder (Comma Separated)";
+        remainingLotsInput.value = originalLotsList.join(", ");
+        remainingLotsInput.placeholder = "e.g. 2, 3, 4";
+    }
+
+    window.updateTaLotsEditPreview();
+    modal.style.display = "flex";
+};
+
+window.closeEditTaLotsConfigModal = function() {
+    const modal = document.getElementById("ta-lots-edit-config-modal");
+    if (modal) modal.style.display = "none";
+};
+
+window.updateTaLotsEditPreview = function() {
+    const input = document.getElementById("ta-lots-edit-lots-input");
+    const previewContainer = document.getElementById("ta-lots-edit-flow-preview");
+    const totalPreview = document.getElementById("ta-lots-edit-total-preview");
+    if (!input || !previewContainer) return;
+
+    const rawVal = input.value || "";
+    const parsedRemaining = rawVal.split(",").map(x => parseInt(x.trim())).filter(x => !isNaN(x) && x > 0);
+
+    const fullSequence = [...editLotsAlreadyTradedList, ...parsedRemaining];
+    const totalLots = fullSequence.reduce((a, b) => a + b, 0);
+
+    if (totalPreview) {
+        totalPreview.innerText = `${fullSequence.length} Levels | Total: ${totalLots} Lots`;
+    }
+
+    previewContainer.innerHTML = "";
+    if (fullSequence.length === 0) {
+        previewContainer.innerHTML = `<span style="color: var(--text-muted); font-size: 0.68rem;">Enter lots sequence above (e.g. 2, 3, 4)</span>`;
+        return;
+    }
+
+    fullSequence.forEach((qty, idx) => {
+        const isTraded = idx < editLotsAlreadyTradedList.length;
+        const chip = document.createElement("span");
+        if (isTraded) {
+            chip.style.cssText = "font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; background: rgba(52,211,153,0.12); color: #34d399; border: 1px solid rgba(52,211,153,0.3); font-weight: 700;";
+            chip.innerText = `L${idx + 1}: ${qty}L (Traded)`;
+        } else {
+            chip.style.cssText = "font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; background: rgba(245,158,11,0.12); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); font-weight: 700;";
+            chip.innerText = `L${idx + 1}: ${qty}L`;
+        }
+        previewContainer.appendChild(chip);
+
+        if (idx < fullSequence.length - 1) {
+            const arrow = document.createElement("span");
+            arrow.style.cssText = "color: var(--text-muted); font-size: 0.65rem;";
+            arrow.innerText = "➔";
+            previewContainer.appendChild(arrow);
+        }
+    });
+};
+
+const taLotsEditInputEl = document.getElementById("ta-lots-edit-lots-input");
+if (taLotsEditInputEl) {
+    taLotsEditInputEl.addEventListener("input", window.updateTaLotsEditPreview);
+}
+
+window.saveEditTaLotsConfig = async function() {
+    const configs = window.taLotsConfigs || [];
+    const index = editLotsConfigIndex;
+    if (index < 0 || index >= configs.length) {
+        alert("Invalid config index.");
+        return;
+    }
+
+    const config = configs[index];
+    const input = document.getElementById("ta-lots-edit-lots-input");
+    const rawVal = input ? input.value || "" : "";
+    const parsedRemaining = rawVal.split(",").map(x => parseInt(x.trim())).filter(x => !isNaN(x) && x > 0);
+
+    const fullSequence = [...editLotsAlreadyTradedList, ...parsedRemaining];
+    if (fullSequence.length === 0) {
+        alert("Please specify at least 1 valid lot quantity greater than 0.");
+        return;
+    }
+
+    const avgStepVal = parseFloat(document.getElementById("ta-lots-edit-averaging-step").value);
+    const exitGapVal = parseFloat(document.getElementById("ta-lots-edit-exit-gap").value);
+    if (isNaN(avgStepVal) || avgStepVal <= 0) {
+        alert("Please enter a valid averaging step greater than 0.");
+        return;
+    }
+    if (isNaN(exitGapVal) || exitGapVal <= 0) {
+        alert("Please enter a valid exit gap greater than 0.");
+        return;
+    }
+
+    if (editLotsAlreadyTradedList.length === 0) {
+        config.direction = document.getElementById("ta-lots-edit-direction").value;
+        const entryDiffVal = parseFloat(document.getElementById("ta-lots-edit-entry-diff").value);
+        if (isNaN(entryDiffVal)) {
+            alert("Please enter a valid base entry difference.");
+            return;
+        }
+        config.entry_diff = entryDiffVal;
+    }
+
+    config.averaging_step = avgStepVal;
+    config.exit_gap = exitGapVal;
+    config.lots_list = fullSequence;
+    config.lots_str = fullSequence.join(", ");
+    config.paper_mode = document.getElementById("ta-lots-edit-paper-mode").checked;
+
+    const saveBtn = document.getElementById("ta-lots-edit-save-btn");
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerText = "Saving...";
+    }
+
+    try {
+        logLocalMessage(`[SYSTEM] Updating Trade Automation with Lots instance #${index + 1}...`);
+        await postAction("ta-lots-config", { configs: configs });
+        closeEditTaLotsConfigModal();
+        logLocalMessage(`[SYSTEM] Successfully updated Lots Bot Instance (Ladder: ${config.lots_str}).`);
+    } catch (err) {
+        alert("Failed to update config: " + err);
+    } finally {
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerText = "💾 Save Changes";
+        }
+    }
+};
+
+window.exitTaLotsTrade = function(tradeId) {
+    if (confirm(`Are you sure you want to square off Trade Automation with Lots trade ID ${tradeId}?`)) {
+        logLocalMessage(`[SYSTEM] Squaring off Trade Automation with Lots trade ID ${tradeId}...`);
+        postAction("ta-lots-exit-trade", { trade_id: tradeId });
+    }
+};
+
+window.dismissTaLotsTrade = function(tradeId) {
+    postAction("ta-lots-dismiss-trade", { trade_id: tradeId });
+};
+
 
 // Export Trade Automation trades as CSV
 const taExportBtn = document.getElementById("ta-export-btn");
@@ -2097,3 +3272,780 @@ if (taExportBtn) {
         logLocalMessage("[SYSTEM] Trade Automation CSV log file exported successfully.");
     });
 }
+
+// ==========================================
+// Trade Automation: Edit Trade Target Modal Handlers
+// ==========================================
+const taEditModal = document.getElementById("ta-edit-modal");
+const taEditModalTitle = document.getElementById("ta-edit-modal-title");
+const taEditTradeId = document.getElementById("ta-edit-trade-id");
+const taEditTradeDirection = document.getElementById("ta-edit-trade-direction");
+const taEditTradeEntrySpread = document.getElementById("ta-edit-trade-entry-spread");
+const taEditTradeType = document.getElementById("ta-edit-trade-type");
+const taEditDispDirection = document.getElementById("ta-edit-disp-direction");
+const taEditDispEntrySpread = document.getElementById("ta-edit-disp-entry-spread");
+const taEditInputGap = document.getElementById("ta-edit-input-gap");
+const taEditInputTargetSpread = document.getElementById("ta-edit-input-target-spread");
+const taEditSaveBtn = document.getElementById("ta-edit-save-btn");
+
+window.openEditTaTradeModal = function(tradeId, currentGap, entrySpread, direction, tradeType = 'lots') {
+    if (!taEditModal) return;
+    
+    taEditTradeId.value = tradeId;
+    taEditTradeDirection.value = direction;
+    taEditTradeEntrySpread.value = entrySpread;
+    if (taEditTradeType) taEditTradeType.value = tradeType || 'lots';
+    
+    const typeLabel = tradeType === 'ta' ? 'Trade' : 'Lots Trade';
+    if (taEditModalTitle) taEditModalTitle.innerText = `Edit Target - ${typeLabel} #${tradeId}`;
+    if (taEditDispDirection) taEditDispDirection.innerText = direction;
+    if (taEditDispEntrySpread) taEditDispEntrySpread.innerText = Number(entrySpread).toFixed(2);
+    
+    const gap = parseFloat(currentGap) || 100.0;
+    taEditInputGap.value = gap;
+    
+    const targetSpread = direction === "Expansion" ? (entrySpread + gap) : (entrySpread - gap);
+    taEditInputTargetSpread.value = targetSpread.toFixed(2);
+    
+    taEditModal.style.display = "flex";
+    taEditInputGap.focus();
+    taEditInputGap.select();
+};
+
+window.closeEditTaTradeModal = function() {
+    if (taEditModal) {
+        taEditModal.style.display = "none";
+    }
+};
+
+if (taEditInputGap) {
+    taEditInputGap.addEventListener("input", () => {
+        const entry = parseFloat(taEditTradeEntrySpread.value) || 0.0;
+        const dir = taEditTradeDirection.value || "Expansion";
+        const gap = parseFloat(taEditInputGap.value);
+        if (!isNaN(gap)) {
+            const tgt = dir === "Expansion" ? (entry + gap) : (entry - gap);
+            taEditInputTargetSpread.value = tgt.toFixed(2);
+        }
+    });
+}
+
+if (taEditInputTargetSpread) {
+    taEditInputTargetSpread.addEventListener("input", () => {
+        const entry = parseFloat(taEditTradeEntrySpread.value) || 0.0;
+        const dir = taEditTradeDirection.value || "Expansion";
+        const tgt = parseFloat(taEditInputTargetSpread.value);
+        if (!isNaN(tgt)) {
+            const gap = dir === "Expansion" ? (tgt - entry) : (entry - tgt);
+            taEditInputGap.value = gap.toFixed(2);
+        }
+    });
+}
+
+window.saveEditTaTrade = async function() {
+    const tradeId = parseInt(taEditTradeId.value);
+    const newGap = parseFloat(taEditInputGap.value);
+    const tradeType = (taEditTradeType && taEditTradeType.value) ? taEditTradeType.value : "lots";
+    
+    if (isNaN(tradeId) || isNaN(newGap) || newGap <= 0) {
+        alert("Please enter a valid target gap greater than 0.");
+        return;
+    }
+    
+    if (taEditSaveBtn) {
+        taEditSaveBtn.disabled = true;
+        taEditSaveBtn.innerText = "Saving...";
+    }
+    
+    try {
+        const result = await postAction("ta-edit-trade", {
+            trade_id: tradeId,
+            exit_gap: newGap,
+            trade_type: tradeType
+        });
+        
+        if (result && result.status === "SUCCESS") {
+            logLocalMessage(`[SYSTEM] Target for ${tradeType === 'ta' ? 'Trade' : 'Lots Trade'} #${tradeId} updated to Gap: ${newGap} (Target Spread: ${result.target_spread})`);
+            closeEditTaTradeModal();
+        } else {
+            alert((result && result.message) ? result.message : "Failed to update target. Please check terminal logs.");
+        }
+    } catch (err) {
+        alert(`Network Error: ${err.message}`);
+    } finally {
+        if (taEditSaveBtn) {
+            taEditSaveBtn.disabled = false;
+            taEditSaveBtn.innerText = "💾 Save Target";
+        }
+    }
+};
+
+// Close modal on Escape key or outside click
+window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && taEditModal && taEditModal.style.display === "flex") {
+        closeEditTaTradeModal();
+    }
+});
+
+if (taEditModal) {
+    taEditModal.addEventListener("click", (e) => {
+        if (e.target === taEditModal) {
+            closeEditTaTradeModal();
+        }
+    });
+}
+
+// ==========================================
+// Mobile Bottom Tab Navigation Switching
+// ==========================================
+window.switchMobileTab = function(tabName) {
+    document.body.dataset.mobileTab = tabName;
+    try {
+        localStorage.setItem("activeMobileTab", tabName);
+    } catch (e) {}
+
+    // Update active class on tab buttons
+    document.querySelectorAll(".nav-tab").forEach(tab => {
+        tab.classList.remove("active");
+    });
+    
+    const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+    if (activeBtn) {
+        activeBtn.classList.add("active");
+    }
+
+    // Scroll to top smoothly on tab switch
+    window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+// =========================================================================
+// Workstation 3-Column Collapsible System (Focus Mode)
+// =========================================================================
+window.toggleLeftCol = function() {
+    const ws = document.getElementById("workstation-layout");
+    if (!ws) return;
+    const isCurrentlyCollapsed = ws.classList.contains("collapsed-left");
+    setLeftColCollapsed(!isCurrentlyCollapsed);
+};
+
+window.toggleRightCol = function() {
+    const ws = document.getElementById("workstation-layout");
+    if (!ws) return;
+    const isCurrentlyCollapsed = ws.classList.contains("collapsed-right");
+    setRightColCollapsed(!isCurrentlyCollapsed);
+};
+
+function setLeftColCollapsed(collapse) {
+    const ws = document.getElementById("workstation-layout");
+    const btnExpand = document.getElementById("btn-expand-left");
+    const floatingBtn = document.getElementById("floating-expand-left");
+    const topBtn = document.getElementById("top-btn-toggle-left");
+    if (!ws) return;
+
+    if (collapse) {
+        ws.classList.add("collapsed-left");
+        if (btnExpand) btnExpand.style.display = "inline-flex";
+        if (floatingBtn) floatingBtn.style.display = "flex";
+        if (topBtn) topBtn.classList.remove("active");
+        try { localStorage.setItem("ws_collapsed_left", "1"); } catch(e) {}
+    } else {
+        ws.classList.remove("collapsed-left");
+        if (btnExpand) btnExpand.style.display = "none";
+        if (floatingBtn) floatingBtn.style.display = "none";
+        if (topBtn) topBtn.classList.add("active");
+        try { localStorage.setItem("ws_collapsed_left", "0"); } catch(e) {}
+    }
+}
+
+function setRightColCollapsed(collapse) {
+    const ws = document.getElementById("workstation-layout");
+    const btnExpand = document.getElementById("btn-expand-right");
+    const floatingBtn = document.getElementById("floating-expand-right");
+    const topBtn = document.getElementById("top-btn-toggle-right");
+    if (!ws) return;
+
+    if (collapse) {
+        ws.classList.add("collapsed-right");
+        if (btnExpand) btnExpand.style.display = "inline-flex";
+        if (floatingBtn) floatingBtn.style.display = "flex";
+        if (topBtn) topBtn.classList.remove("active");
+        try { localStorage.setItem("ws_collapsed_right", "1"); } catch(e) {}
+    } else {
+        ws.classList.remove("collapsed-right");
+        if (btnExpand) btnExpand.style.display = "none";
+        if (floatingBtn) floatingBtn.style.display = "none";
+        if (topBtn) topBtn.classList.add("active");
+        try { localStorage.setItem("ws_collapsed_right", "0"); } catch(e) {}
+    }
+}
+
+function initWorkstationCollapse() {
+    try {
+        const leftCollapsed = localStorage.getItem("ws_collapsed_left") === "1";
+        const rightCollapsed = localStorage.getItem("ws_collapsed_right") === "1";
+        if (leftCollapsed) setLeftColCollapsed(true);
+        if (rightCollapsed) setRightColCollapsed(true);
+    } catch(e) {}
+}
+
+// =========================================================================
+// Master Hold / Resume Toggle — pauses ALL trade triggers safely
+// =========================================================================
+window.toggleHoldSystem = function() {
+    const btn = document.getElementById("btn-system-hold");
+    const isCurrentlyHold = btn && btn.dataset.state === "hold";
+    const action = isCurrentlyHold ? "resume" : "hold";
+    const label = isCurrentlyHold ? "▶️ Resume Trades" : "⏸️ Hold All Trades";
+    const confirmMsg = isCurrentlyHold
+        ? "Resume trading? All bots and pending triggers will activate again from the current saved state."
+        : "HOLD all trades? All bot triggers, pending entries, and automations will be PAUSED. You can safely delete or add orders before resuming.";
+    if (!confirm(confirmMsg)) return;
+    postAction("toggle-hold-system", { action })
+        .then(res => {
+            if (res && res.status === "SUCCESS") {
+                logLocalMessage(`[SYSTEM] ${res.message}`);
+                if (btn) {
+                    btn.dataset.state = isCurrentlyHold ? "active" : "hold";
+                    btn.innerHTML = isCurrentlyHold ? "▶️ Resume Trades" : "⏸️ Hold All Trades";
+                    btn.style.background = isCurrentlyHold ? "rgba(16,185,129,0.15)" : "rgba(239,68,68,0.18)";
+                    btn.style.color = isCurrentlyHold ? "#10b981" : "#ef4444";
+                    btn.style.borderColor = isCurrentlyHold ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.35)";
+                }
+            }
+        });
+};
+
+// Initialize default/persisted mobile tab & workstation collapse state
+document.addEventListener("DOMContentLoaded", () => {
+    const savedTab = localStorage.getItem("activeMobileTab") || "spreads";
+    if (window.innerWidth <= 768) {
+        window.switchMobileTab(savedTab);
+    } else {
+        document.body.dataset.mobileTab = "spreads";
+    }
+    initWorkstationCollapse();
+});
+
+// Also trigger immediately in case DOM is already ready
+(function() {
+    const savedTab = localStorage.getItem("activeMobileTab") || "spreads";
+    if (window.innerWidth <= 768) {
+        window.switchMobileTab(savedTab);
+    } else {
+        document.body.dataset.mobileTab = "spreads";
+    }
+    initWorkstationCollapse();
+})();
+
+// =========================================================================
+// Studio Workstation 3-Column: Segmented Tab Switchers (Left & Right Docks)
+// =========================================================================
+window.switchLeftTab = function(tabName) {
+    setLeftColCollapsed(false); // auto-expand if collapsed when switching tab
+    const tabs = ['lots', 'manual', 'grid', 'slicer'];
+    tabs.forEach(t => {
+        const btn = document.getElementById(`left-btn-${t}`);
+        const pane = document.getElementById(`left-pane-${t}`);
+        if (btn) {
+            if (t === tabName) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        }
+        if (pane) {
+            pane.style.display = (t === tabName) ? 'block' : 'none';
+        }
+    });
+    try {
+        localStorage.setItem("activeLeftTab", tabName);
+    } catch(e) {}
+};
+
+window.switchRightTab = function(tabName) {
+    setRightColCollapsed(false); // auto-expand if collapsed when switching tab
+    const tabs = ['broker', 'master', 'terminal', 'reports'];
+    tabs.forEach(t => {
+        const btn = document.getElementById(`right-btn-${t}`);
+        const pane = document.getElementById(`right-pane-${t}`);
+        if (btn) {
+            if (t === tabName) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        }
+        if (pane) {
+            pane.style.display = (t === tabName) ? (t === 'reports' ? 'flex' : 'block') : 'none';
+        }
+    });
+    try {
+        localStorage.setItem("activeRightTab", tabName);
+    } catch(e) {}
+};
+
+// Auto-restore saved workstation tabs
+(function() {
+    try {
+        const savedLeft = localStorage.getItem("activeLeftTab") || "lots";
+        if (['lots', 'manual', 'grid', 'slicer'].includes(savedLeft)) {
+            window.switchLeftTab(savedLeft);
+        }
+        const savedRight = localStorage.getItem("activeRightTab") || "broker";
+        if (['broker', 'master', 'terminal', 'reports'].includes(savedRight)) {
+            window.switchRightTab(savedRight);
+        }
+    } catch(e) {}
+})();
+
+// ==========================================
+// Manual BOT (Multi-Pair Slicer with 10s Cooldown)
+// ==========================================
+window.manualBotTasksCache = [];
+
+function updateManualBotUI(mb, mbs) {
+    if (!mb && !mbs) return;
+
+    const tasks = Array.isArray(mbs) ? mbs : (mb ? [mb] : []);
+    window.manualBotTasksCache = tasks;
+
+    const runningTasks = tasks.filter(t => t.active);
+    const hasRunning = runningTasks.length > 0;
+
+    // Update main header active badge
+    if (mbotActiveBadge) {
+        if (hasRunning) {
+            mbotActiveBadge.innerText = `${runningTasks.length} RUNNING`;
+            mbotActiveBadge.style.background = "#10b981";
+            mbotActiveBadge.style.color = "#ffffff";
+        } else {
+            mbotActiveBadge.innerText = "IDLE";
+            mbotActiveBadge.style.background = "rgba(148,163,184,0.15)";
+            mbotActiveBadge.style.color = "#94a3b8";
+        }
+    }
+
+    // Update banner status and why-waiting text
+    if (mbotStatusText) {
+        if (hasRunning) {
+            const activeMsg = runningTasks.map(t => `#${t.id || '1'}: ${t.status_message || 'Scanning'}`).join(" | ");
+            mbotStatusText.innerText = activeMsg;
+        } else {
+            mbotStatusText.innerText = (mb && mb.status_message) || "Idle - No bot tasks running.";
+        }
+    }
+
+    if (mbotWhyWaiting) {
+        if (hasRunning) {
+            const whyMsg = runningTasks.map(t => `#${t.id || '1'}: ${t.why_waiting || t.status_message || 'Monitoring market'}`).join(" | ");
+            mbotWhyWaiting.innerText = whyMsg;
+        } else {
+            mbotWhyWaiting.innerText = (mb && mb.why_waiting) || "Bot is idle. Ready to configure and start tasks.";
+        }
+    }
+
+    if (mbotProgressText) {
+        const totalFilled = tasks.reduce((sum, t) => sum + (t.filled_orders || 0), 0);
+        const totalTarget = tasks.reduce((sum, t) => sum + (t.total_orders || 0), 0);
+        mbotProgressText.innerText = `${runningTasks.length} Active | ${totalFilled}/${totalTarget} Orders Filled`;
+    }
+
+    if (mbotTasksBadge) {
+        mbotTasksBadge.innerText = `${tasks.length} Tasks (${runningTasks.length} Active)`;
+    }
+
+    // Update Tab Badge for Slicer in Left Panel
+    const badgeSlicer = document.getElementById("left-badge-slicer");
+    if (badgeSlicer) {
+        if (runningTasks.length > 0) {
+            badgeSlicer.innerText = runningTasks.length;
+            badgeSlicer.style.display = "inline-flex";
+        } else {
+            badgeSlicer.style.display = "none";
+        }
+    }
+
+    // Render Multi-Pair Bot Tasks (Zero Horizontal Scroll Card Feed)
+    if (mbotTasksBody) {
+        if (tasks.length === 0) {
+            mbotTasksBody.innerHTML = `<div class="empty-table" style="text-align: center; padding: 1.25rem 0.5rem; color: var(--text-muted); font-size: 0.73rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px;">No bot tasks added yet. Configure above and click "Start / Add Bot Task".</div>`;
+        } else {
+            mbotTasksBody.innerHTML = "";
+            tasks.forEach(t => {
+                const card = document.createElement("div");
+                card.className = "mbot-task-card";
+                card.style.cssText = `background: var(--bg-card); border: 1px solid ${t.active ? 'rgba(16,185,129,0.35)' : 'var(--border-color)'}; border-radius: 8px; padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.38rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04); width: 100%; box-sizing: border-box;`;
+
+                const tId = t.id || "1";
+                const pSym = (t.petal_symbol || "--").replace("GOLDPETAL", "PETAL");
+                const mSym = (t.mini_symbol || "--").replace("GOLDM", "M");
+                const pairStr = `${pSym} / ${mSym}`;
+                const dir = t.direction || "Expansion";
+                const dirColor = dir === "Expansion" ? "#059669" : "#2563eb";
+                const dirBg = dir === "Expansion" ? "rgba(16,185,129,0.12)" : "rgba(59,130,246,0.12)";
+                
+                const minP = dir === "Expansion" ? (t.trigger_diff - t.diff_gap).toFixed(1) : t.trigger_diff.toFixed(1);
+                const maxP = dir === "Expansion" ? t.trigger_diff.toFixed(1) : (t.trigger_diff + t.diff_gap).toFixed(1);
+                const targetWindow = `${t.trigger_diff} [${minP} - ${maxP}]`;
+
+                const filled = t.filled_orders || 0;
+                const total = t.total_orders || 1;
+                const progressStr = `${filled} / ${total}`;
+
+                const liveSpread = (t.live_spread !== undefined && t.live_spread !== null) ? parseFloat(t.live_spread).toFixed(2) : "--";
+
+                // Status Badge
+                let statusBadge = "";
+                if (t.active) {
+                    if (t.why_waiting && t.why_waiting.includes("Cooldown")) {
+                        statusBadge = `<span style="background: rgba(245,158,11,0.15); color: #d97706; border: 1px solid rgba(245,158,11,0.3); padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 0.65rem;">COOLDOWN</span>`;
+                    } else {
+                        statusBadge = `<span style="background: rgba(16,185,129,0.15); color: #059669; border: 1px solid rgba(16,185,129,0.3); padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 0.65rem;">SCANNING</span>`;
+                    }
+                } else if (filled >= total) {
+                    statusBadge = `<span style="background: rgba(59,130,246,0.15); color: #2563eb; border: 1px solid rgba(59,130,246,0.3); padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 0.65rem;">COMPLETED</span>`;
+                } else {
+                    statusBadge = `<span style="background: rgba(148,163,184,0.15); color: #64748b; border: 1px solid rgba(148,163,184,0.3); padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 0.65rem;">STOPPED</span>`;
+                }
+
+                const reasonText = t.why_waiting || t.status_message || "";
+
+                // Actions buttons
+                let actionBtns = `
+                    <button onclick="window.editManualBotTask('${tId}')" class="metallic-button" style="padding: 2px 6px; font-size: 0.68rem; cursor: pointer; color: #2563eb; border-color: rgba(37,99,235,0.3);" title="Edit parameters">✏️</button>
+                `;
+                if (t.active) {
+                    actionBtns += `<button onclick="window.stopManualBotTask('${tId}')" class="metallic-button" style="padding: 2px 6px; font-size: 0.68rem; cursor: pointer; color: #dc2626; border-color: rgba(220,38,38,0.3); font-weight: 700;" title="Cancel / Stop Task">🛑 Stop</button>`;
+                } else {
+                    actionBtns += `<button onclick="window.deleteManualBotTask('${tId}')" class="metallic-button" style="padding: 2px 6px; font-size: 0.68rem; cursor: pointer; color: #64748b; border-color: rgba(100,116,139,0.3);" title="Delete Task">🗑️</button>`;
+                }
+
+                card.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div style="display: flex; align-items: center; gap: 0.45rem;">
+                            <span class="font-mono" style="font-weight: 800; color: var(--text-primary); font-size: 0.78rem;">#${tId}</span>
+                            <strong style="font-size: 0.75rem; color: var(--text-primary); font-family: var(--font-mono);">${pairStr}</strong>
+                            <span style="font-weight: 700; font-size: 0.65rem; color: ${dirColor}; background: ${dirBg}; padding: 1px 6px; border-radius: 4px; text-transform: uppercase;">${dir}</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.4rem;">
+                            ${statusBadge}
+                            <div style="display: flex; gap: 0.25rem;">${actionBtns}</div>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; background: var(--bg-tertiary); padding: 0.35rem 0.55rem; border-radius: 5px; border: 1px solid var(--border-color); font-family: var(--font-mono);">
+                        <div><span style="color: var(--text-muted);">Target:</span> <strong>${targetWindow}</strong></div>
+                        <div><span style="color: var(--text-muted);">Progress:</span> <strong style="color: #2563eb;">${progressStr}</strong></div>
+                        <div><span style="color: var(--text-muted);">Spread:</span> <strong style="color: #059669;">${liveSpread}</strong></div>
+                    </div>
+                    ${reasonText ? `
+                    <div style="font-size: 0.68rem; color: var(--text-secondary); font-family: var(--font-mono); background: rgba(0,0,0,0.02); padding: 0.25rem 0.45rem; border-radius: 4px; border-left: 2px solid ${t.active ? '#10b981' : 'var(--border-color)'};">
+                        <span>ℹ️ ${reasonText}</span>
+                    </div>` : ''}
+                `;
+                mbotTasksBody.appendChild(card);
+            });
+        }
+    }
+
+    // Render Executed Trades Window across all bots
+    const mbotTradesBody = document.getElementById("mbot-trades-body");
+    const mbotOrdersBadge = document.getElementById("mbot-orders-badge");
+    
+    // Aggregate trades
+    let allBotTrades = [];
+    if (mb && Array.isArray(mb.trades)) {
+        allBotTrades = allBotTrades.concat(mb.trades);
+    }
+    tasks.forEach(t => {
+        if (Array.isArray(t.trades)) {
+            t.trades.forEach(tr => {
+                if (!allBotTrades.some(x => x.time === tr.time && x.order_num === tr.order_num && x.target_diff === tr.target_diff)) {
+                    allBotTrades.push(tr);
+                }
+            });
+        }
+    });
+
+    if (mbotOrdersBadge) {
+        mbotOrdersBadge.innerText = `${allBotTrades.length} Orders`;
+    }
+
+    // Render Executed Trades: Card Feed in Left Slicer Tab (Zero Horizontal Scroll)
+    if (mbotTradesBody) {
+        if (allBotTrades.length === 0) {
+            mbotTradesBody.innerHTML = `<div class="empty-table" style="text-align: center; padding: 1.25rem 0.5rem; color: var(--text-muted); font-size: 0.73rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 6px;">No bot orders executed yet.</div>`;
+        } else {
+            mbotTradesBody.innerHTML = "";
+            const sortedBotTrades = [...allBotTrades].reverse();
+            sortedBotTrades.forEach(bt => {
+                const timeStr = bt.time || "--";
+                const pSym = bt.petal_symbol || "--";
+                const mSym = bt.mini_symbol || "--";
+                const pairStr = `${pSym} / ${mSym}`;
+                const dirStr = bt.direction || "--";
+                const dirColor = dirStr === "Expansion" ? "#059669" : "#2563eb";
+                const dirBg = dirStr === "Expansion" ? "rgba(16,185,129,0.12)" : "rgba(59,130,246,0.12)";
+                const targetDiff = (bt.target_diff !== undefined && bt.target_diff !== null) ? parseFloat(bt.target_diff).toFixed(1) : "--";
+                const filledSpread = (bt.filled_spread !== undefined && bt.filled_spread !== null) ? parseFloat(bt.filled_spread).toFixed(2) : "--";
+                const pPrice = bt.petal_fill_price ? parseFloat(bt.petal_fill_price).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : "--";
+                const mPrice = bt.mini_fill_price ? parseFloat(bt.mini_fill_price).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : "--";
+                const statusBadge = `<span style="background-color: rgba(52,211,153,0.15); color: #059669; padding: 2px 7px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; border: 1px solid rgba(52,211,153,0.3);">FILLED</span>`;
+
+                const card = document.createElement("div");
+                card.className = "mbot-order-card";
+                card.style.cssText = "background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.38rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04); width: 100%; box-sizing: border-box;";
+
+                card.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div style="display: flex; align-items: center; gap: 0.45rem;">
+                            <span class="font-mono" style="font-weight: 800; color: var(--text-primary); font-size: 0.78rem;">#${bt.order_num || 1}</span>
+                            <span style="color: var(--text-muted); font-size: 0.7rem;">${timeStr}</span>
+                            <span style="font-weight: 700; font-size: 0.65rem; color: ${dirColor}; background: ${dirBg}; padding: 1px 6px; border-radius: 4px; text-transform: uppercase;">${dirStr}</span>
+                        </div>
+                        <div>${statusBadge}</div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; background: var(--bg-tertiary); padding: 0.35rem 0.55rem; border-radius: 5px; border: 1px solid var(--border-color);">
+                        <span style="font-weight: 700; color: var(--text-primary); font-family: var(--font-mono); font-size: 0.73rem;">${pairStr.replace('GOLDPETAL','PETAL').replace('GOLDM','M')}</span>
+                        <div style="display: flex; gap: 0.6rem; font-family: var(--font-mono); font-size: 0.73rem;">
+                            <span style="color: var(--text-secondary);">Tgt: <strong>${targetDiff}</strong></span>
+                            <span style="color: #059669; font-weight: 800;">Spread: ${filledSpread}</span>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-secondary); font-family: var(--font-mono); padding: 0 0.15rem;">
+                        <span>Petal: <strong style="color: var(--text-primary);">₹${pPrice}</strong></span>
+                        <span>Mini: <strong style="color: var(--text-primary);">₹${mPrice}</strong></span>
+                    </div>
+                `;
+                mbotTradesBody.appendChild(card);
+            });
+        }
+    }
+
+    // Render Executed Trades: Full Wide Table in Middle Column
+    const mbotMiddleBody = document.getElementById("mbot-trades-middle-body");
+    const mbotAllBadge = document.getElementById("mbot-all-trades-badge");
+    if (mbotAllBadge) {
+        mbotAllBadge.innerText = `${allBotTrades.length} ORDERS`;
+    }
+    if (mbotMiddleBody) {
+        if (allBotTrades.length === 0) {
+            mbotMiddleBody.innerHTML = `<tr><td colspan="8" class="empty-table" style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.75rem;">No bot orders executed yet.</td></tr>`;
+        } else {
+            mbotMiddleBody.innerHTML = "";
+            const sortedBotTrades = [...allBotTrades].reverse();
+            sortedBotTrades.forEach(bt => {
+                const tr = document.createElement("tr");
+                tr.style.borderBottom = "1px solid var(--border-color)";
+
+                const timeStr = bt.time || "--";
+                const pSym = bt.petal_symbol || "--";
+                const mSym = bt.mini_symbol || "--";
+                const pairStr = `${pSym} / ${mSym}`;
+                const dirStr = bt.direction || "--";
+                const dirColor = dirStr === "Expansion" ? "#059669" : "#2563eb";
+                const targetDiff = (bt.target_diff !== undefined && bt.target_diff !== null) ? parseFloat(bt.target_diff).toFixed(1) : "--";
+                const filledSpread = (bt.filled_spread !== undefined && bt.filled_spread !== null) ? parseFloat(bt.filled_spread).toFixed(2) : "--";
+                const pPrice = bt.petal_fill_price ? parseFloat(bt.petal_fill_price).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : "--";
+                const mPrice = bt.mini_fill_price ? parseFloat(bt.mini_fill_price).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : "--";
+                const statusBadge = `<span style="background-color: rgba(52,211,153,0.15); color: #059669; padding: 2px 7px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; border: 1px solid rgba(52,211,153,0.3);">FILLED</span>`;
+
+                const mobileCardHTML = `
+                    <td class="mobile-only" colspan="8">
+                        <div style="font-family: var(--font-mono); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.75rem; background: var(--bg-card); display: flex; flex-direction: column; gap: 0.35rem; box-shadow: var(--shadow-sm);">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div style="display: flex; align-items: center; gap: 0.45rem;">
+                                    <strong style="color: var(--text-primary); font-size: 0.78rem;">#${bt.order_num || 1}</strong>
+                                    <span style="font-size: 0.7rem; color: var(--text-muted);">${timeStr}</span>
+                                    <span style="font-weight: 700; font-size: 0.65rem; color: ${dirColor};">${dirStr}</span>
+                                </div>
+                                ${statusBadge}
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.73rem; background: var(--bg-tertiary); padding: 0.3rem 0.5rem; border-radius: 5px;">
+                                <span>${pairStr.replace('GOLDPETAL','PETAL').replace('GOLDM','M')}</span>
+                                <div>Tgt: <strong>${targetDiff}</strong> | Spread: <strong style="color: #059669;">${filledSpread}</strong></div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-secondary);">
+                                <span>P: ₹${pPrice}</span>
+                                <span>M: ₹${mPrice}</span>
+                            </div>
+                        </div>
+                    </td>
+                `;
+
+                tr.innerHTML = `
+                    <td data-label="#" class="font-mono desktop-only" style="padding: 0.5rem; font-weight: 700; color: var(--text-primary);">#${bt.order_num || 1}</td>
+                    <td data-label="Time" class="desktop-only" style="padding: 0.5rem; color: var(--text-secondary); font-size: 0.72rem;">${timeStr}</td>
+                    <td data-label="Pair" class="desktop-only" style="padding: 0.5rem; font-size: 0.73rem; font-weight: 600;">${pairStr.replace('GOLDPETAL','PETAL').replace('GOLDM','M')}</td>
+                    <td data-label="Direction" class="desktop-only" style="padding: 0.5rem; font-weight: 700; color: ${dirColor};">${dirStr}</td>
+                    <td data-label="Target" class="font-mono desktop-only" style="padding: 0.5rem;">${targetDiff}</td>
+                    <td data-label="Spread" class="font-mono desktop-only" style="padding: 0.5rem; font-weight: 700; color: #059669;">${filledSpread}</td>
+                    <td data-label="Prices" class="font-mono desktop-only" style="padding: 0.5rem; font-size: 0.72rem; color: var(--text-secondary);">P: ${pPrice} / M: ${mPrice}</td>
+                    <td data-label="Status" class="desktop-only" style="padding: 0.5rem; text-align: center;">${statusBadge}</td>
+                    ${mobileCardHTML}
+                `;
+                mbotMiddleBody.appendChild(tr);
+            });
+        }
+    }
+}
+
+// Window global action handlers for task table
+window.editManualBotTask = function(taskId) {
+    const task = window.manualBotTasksCache.find(t => String(t.id) === String(taskId));
+    if (!task) return;
+
+    if (mbotEditId) mbotEditId.value = task.id;
+    if (mbotTriggerDiff) mbotTriggerDiff.value = task.trigger_diff;
+    if (mbotDiffGap) mbotDiffGap.value = task.diff_gap;
+    if (mbotTotalOrders) mbotTotalOrders.value = task.total_orders;
+    if (mbotLotsPerOrder) mbotLotsPerOrder.value = task.quantity;
+    if (mbotSelectDirection) mbotSelectDirection.value = task.direction;
+
+    // Set pair in dropdown if exists
+    if (mbotSelectPair && lastMonthMasterStr) {
+        try {
+            const mappings = JSON.parse(lastMonthMasterStr || "[]");
+            for (let i = 0; i < mappings.length; i++) {
+                if (mappings[i].petal_symbol === task.petal_symbol && mappings[i].mini_symbol === task.mini_symbol) {
+                    mbotSelectPair.value = String(i);
+                    break;
+                }
+            }
+        } catch(e) {}
+    }
+
+    if (mbotStartBtn) {
+        mbotStartBtn.innerText = `💾 Save / Update Task #${task.id}`;
+        mbotStartBtn.style.background = "#3b82f6";
+    }
+    if (mbotCancelEditBtn) {
+        mbotCancelEditBtn.style.display = "inline-block";
+    }
+
+    const cardEl = document.getElementById("card-manual-bot");
+    if (cardEl) {
+        cardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+};
+
+window.stopManualBotTask = function(taskId) {
+    if (!confirm(`Are you sure you want to stop/cancel Bot Task #${taskId}?`)) return;
+    logLocalMessage(`[MANUAL BOT] Stopping Task #${taskId}...`);
+    postAction("manual-bot/stop", { id: taskId }).then(res => {
+        if (res && res.status === "SUCCESS") {
+            logLocalMessage(`[MANUAL BOT] Task #${taskId} stopped.`);
+        }
+    });
+};
+
+window.deleteManualBotTask = function(taskId) {
+    if (!confirm(`Are you sure you want to delete Bot Task #${taskId}?`)) return;
+    logLocalMessage(`[MANUAL BOT] Deleting Task #${taskId}...`);
+    postAction("manual-bot/delete", { id: taskId }).then(res => {
+        if (res && res.status === "SUCCESS") {
+            logLocalMessage(`[MANUAL BOT] Task #${taskId} deleted.`);
+        }
+    });
+};
+
+if (mbotCancelEditBtn) {
+    mbotCancelEditBtn.addEventListener("click", () => {
+        if (mbotEditId) mbotEditId.value = "";
+        if (mbotStartBtn) {
+            mbotStartBtn.innerText = "🚀 Start / Add Bot Task";
+            mbotStartBtn.style.background = "#10b981";
+        }
+        mbotCancelEditBtn.style.display = "none";
+    });
+}
+
+if (mbotStopAllBtn) {
+    mbotStopAllBtn.addEventListener("click", () => {
+        if (!confirm("Are you sure you want to STOP ALL running Manual Bot tasks?")) return;
+        logLocalMessage("[MANUAL BOT] Stopping all bot tasks...");
+        postAction("manual-bot/stop", { stop_all: true }).then(res => {
+            if (res && res.status === "SUCCESS") {
+                logLocalMessage("[MANUAL BOT] All tasks stopped.");
+            }
+        });
+    });
+}
+
+if (mbotStartBtn) {
+    mbotStartBtn.addEventListener("click", () => {
+        const triggerDiffVal = parseFloat(mbotTriggerDiff ? mbotTriggerDiff.value : 0);
+        const diffGapVal = parseFloat(mbotDiffGap ? mbotDiffGap.value : 0);
+        const totalOrdersVal = parseInt(mbotTotalOrders ? mbotTotalOrders.value : 1);
+        const lotsPerOrderVal = parseInt(mbotLotsPerOrder ? mbotLotsPerOrder.value : 1);
+        const directionVal = mbotSelectDirection ? mbotSelectDirection.value : "Expansion";
+        const pairVal = mbotSelectPair ? mbotSelectPair.value : "";
+        const editIdVal = mbotEditId ? mbotEditId.value.trim() : "";
+        
+        let pSym = "";
+        let mSym = "";
+        if (pairVal !== "") {
+            try {
+                const mappings = JSON.parse(lastMonthMasterStr || "[]");
+                const idx = parseInt(pairVal);
+                if (mappings[idx]) {
+                    pSym = mappings[idx].petal_symbol || "";
+                    mSym = mappings[idx].mini_symbol || "";
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        if (isNaN(triggerDiffVal)) {
+            alert("Please enter a valid Trigger Diff Target.");
+            return;
+        }
+        if (isNaN(diffGapVal) || diffGapVal < 0) {
+            alert("Please enter a valid Diff Gap Window (>= 0).");
+            return;
+        }
+        if (isNaN(totalOrdersVal) || totalOrdersVal < 1) {
+            alert("Total Orders Count must be at least 1.");
+            return;
+        }
+        if (isNaN(lotsPerOrderVal) || lotsPerOrderVal < 1) {
+            alert("Lots Per Order must be at least 1.");
+            return;
+        }
+
+        const symText = pSym ? `${pSym} / ${mSym}` : "Active Primary Pair";
+        const minP = directionVal === "Expansion" ? (triggerDiffVal - diffGapVal).toFixed(1) : triggerDiffVal.toFixed(1);
+        const maxP = directionVal === "Expansion" ? triggerDiffVal.toFixed(1) : (triggerDiffVal + diffGapVal).toFixed(1);
+
+        const actionText = editIdVal ? `Update Bot Task #${editIdVal}` : `Start / Add New Bot Task`;
+        const confirmMsg = `${actionText}?\nPair: ${symText}\nDirection: ${directionVal}\nTrigger Window: [${minP} to ${maxP}] (Target: ${triggerDiffVal}, Gap: ${diffGapVal})\nTotal Orders: ${totalOrdersVal} (Strict 10s cooldown)\nLots Per Order: ${lotsPerOrderVal}`;
+        if (!confirm(confirmMsg)) return;
+
+        logLocalMessage(`[MANUAL BOT] ${actionText} for ${symText}...`);
+        postAction("manual-bot/start", {
+            id: editIdVal || null,
+            direction: directionVal,
+            petal_symbol: pSym,
+            mini_symbol: mSym,
+            trigger_diff: triggerDiffVal,
+            diff_gap: diffGapVal,
+            total_orders: totalOrdersVal,
+            quantity: lotsPerOrderVal
+        }).then(res => {
+            if (res && res.status === "SUCCESS") {
+                logLocalMessage(`[MANUAL BOT] Task configured successfully. Monitoring spread in [${minP} - ${maxP}]...`);
+                // Reset edit mode
+                if (mbotEditId) mbotEditId.value = "";
+                if (mbotStartBtn) {
+                    mbotStartBtn.innerText = "🚀 Start / Add Bot Task";
+                    mbotStartBtn.style.background = "#10b981";
+                }
+                if (mbotCancelEditBtn) mbotCancelEditBtn.style.display = "none";
+            } else if (res && res.message) {
+                alert(res.message);
+            }
+        });
+    });
+}
+
+
